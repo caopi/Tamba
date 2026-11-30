@@ -10,6 +10,9 @@ export const dexApi = {
   /** Dex do usuário logado: { total, captured, species[] }. */
   get: () => api<Dex>("/dex"),
   stats: () => api<Stats>("/dex/stats"),
+  /** REQ-13: liga/desliga favorita. Idempotente; devolve o estado final. */
+  favorite: (speciesId: string) => api<{ favorite: boolean }>(`/favorites/${speciesId}`, { method: "POST" }),
+  unfavorite: (speciesId: string) => api<{ favorite: boolean }>(`/favorites/${speciesId}`, { method: "DELETE" }),
 };
 
 export const spotsApi = {

@@ -39,7 +39,7 @@ export function NotificationsPage() {
   const [erro, setErro] = useState<string | null>(null);
   const sentinela = useRef<HTMLDivElement>(null);
 
-  // O sino do topo mostra o mesmo número desta tela.
+  // O sino da barra de baixo mostra o mesmo número desta tela.
   useEffect(() => definirNaoLidas(naoLidas), [naoLidas, definirNaoLidas]);
 
   // Só mexe no estado quando a resposta chega; quem marca "carregando" é `carregar`,

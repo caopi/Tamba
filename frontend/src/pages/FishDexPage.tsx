@@ -232,6 +232,12 @@ export function FishDexPage() {
                       <Icone nome="cadeado" padrao="🔒" />
                     </span>
                   )}
+                  {/* REQ-11: favorita aparece na própria grade. */}
+                  {especie.isFavorite && (
+                    <span className="dex-marca-favorita" role="img" aria-label="Favorita" title="Favorita">
+                      ★
+                    </span>
+                  )}
                 </div>
 
                 <h3>{especie.name}</h3>
@@ -265,6 +271,16 @@ export function FishDexPage() {
           aoFechar={() => setSelecionada(null)}
           ehAdmin={ehAdmin}
           aoAtualizar={recarregarDex}
+          aoFavoritar={(favorita) => {
+            const id = selecionada.id;
+            setDex((atual) =>
+              atual && {
+                ...atual,
+                species: atual.species.map((e) => (e.id === id ? { ...e, isFavorite: favorita } : e)),
+              },
+            );
+            setSelecionada((atual) => atual && { ...atual, isFavorite: favorita });
+          }}
         />
       )}
 
@@ -299,14 +315,34 @@ function DetalheEspecie({
   aoFechar,
   ehAdmin,
   aoAtualizar,
+  aoFavoritar,
 }: {
   especie: DexSpecies;
   recorde: Recorde | undefined;
   aoFechar: () => void;
   ehAdmin: boolean;
   aoAtualizar: () => Promise<void>;
+  aoFavoritar: (favorita: boolean) => void;
 }) {
   const [editando, setEditando] = useState(false);
+  const [favoritando, setFavoritando] = useState(false);
+  const [erroFavorita, setErroFavorita] = useState<string | null>(null);
+
+  /** REQ-13: a API é idempotente e devolve o estado final, como o curtir. */
+  async function alternarFavorita() {
+    setFavoritando(true);
+    setErroFavorita(null);
+    try {
+      const { favorite } = especie.isFavorite
+        ? await dexApi.unfavorite(especie.id)
+        : await dexApi.favorite(especie.id);
+      aoFavoritar(favorite);
+    } catch (e) {
+      setErroFavorita(e instanceof Error ? e.message : "Não foi possível alterar a favorita");
+    } finally {
+      setFavoritando(false);
+    }
+  }
   const [mudandoAtivo, setMudandoAtivo] = useState(false);
   const [erroAdmin, setErroAdmin] = useState<string | null>(null);
 
@@ -366,6 +402,20 @@ function DetalheEspecie({
           <RarityBadge rarity={especie.rarity} />
           {especie.archived && <span className="dex-arquivada-selo">Arquivada</span>}
         </div>
+        {/* Espécie desativada não aceita favorita nova (a API recusa); a que
+            já era favorita ainda pode ser desmarcada. */}
+        {(!especie.archived || especie.isFavorite) && (
+          <button
+            type="button"
+            className={especie.isFavorite ? "secundario dex-favorita ativa" : "secundario dex-favorita"}
+            onClick={alternarFavorita}
+            disabled={favoritando}
+            aria-pressed={especie.isFavorite}
+          >
+            {especie.isFavorite ? "★ Favorita" : "☆ Marcar como favorita"}
+          </button>
+        )}
+        {erroFavorita && <p className="campo-erro">{erroFavorita}</p>}
 
         {especie.archived && (
           <p className="dex-arquivada-aviso">

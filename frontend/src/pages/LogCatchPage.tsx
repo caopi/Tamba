@@ -476,7 +476,7 @@ export function LogCatchPage() {
               </button>
               <br />
               Só você vê a coordenada exata; os outros veem só a região, a menos que
-              você ative "compartilhar localização exata" no perfil.
+              você ative "compartilhar localização exata" nas Configurações.
             </p>
           ) : (
             <button type="button" className="secundario" onClick={usarMinhaLocalizacao} disabled={localizando}>

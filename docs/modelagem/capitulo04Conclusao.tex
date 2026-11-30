@@ -1,0 +1,8 @@
+\chapter{Conclusão}
+\label{cap:04}
+
+O Tamba atingiu o objetivo proposto: o pescador registra suas capturas com fotos e dados conferidos, acompanha a coleção na Dex e compartilha os registros em um \textit{feed} social com curtidas, comentários, seguidores e notificações, enquanto os administradores mantêm o catálogo de espécies e a lista de pesqueiros e moderam o conteúdo denunciado. A aplicação está publicada e pode ser usada no navegador do computador ou instalada na tela inicial do celular.
+
+A análise orientada a objetos orientou diretamente a implementação. Cada regra de negócio dos Quadros~\ref{tab:reqregrasnegocio} e~\ref{tab:reqregrasnegociob} tem um único ponto de aplicação na API, identificado pelo seu código, o que permitiu escrever as especificações funcionais a partir do comportamento real do sistema. Três decisões de projeto se destacaram: a validação da faixa plausível, que exige confirmação em vez de simplesmente bloquear medidas incomuns; a proteção da localização exata, aplicada na resposta da API e também na consulta ao serviço de mapas; e o cálculo da Dex e das estatísticas a partir das capturas, que eliminou a necessidade de manter contadores sincronizados.
+
+Como trabalhos futuros, destacam-se o funcionamento sem conexão, com sincronização posterior, útil em locais de pesca com sinal ruim; a seleção do local da captura em um mapa; a exclusão da conta e a exportação dos dados pelo próprio usuário, necessárias para a conformidade com a LGPD; os testes automatizados; e cópias de segurança agendadas.

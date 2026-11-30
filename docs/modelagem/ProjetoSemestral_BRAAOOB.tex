@@ -1,0 +1,196 @@
+% Modelo adaptado para IFSP-BRA por Profa. Dra. Ana Paula Müller Giancoli - 13/07/2025
+% Passar opções para o pacote hyperref antes de carregá-lo
+
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{naturalnames}{hyperref}
+
+\documentclass[
+    12pt,
+    openright,
+    oneside,
+    a4paper,
+    english,
+    french,
+    spanish,
+    brazil
+]{abntex2}
+
+
+% Pacotes básicos 
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lastpage}
+\usepackage{indentfirst}
+\usepackage{color, xcolor, colortbl}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage{subfig}
+\usepackage{epigraph}
+\usepackage{placeins}
+\usepackage{multirow}
+\usepackage[figuresright]{rotating}
+\usepackage{chemfig}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{enumitem}
+\usepackage{bigints}
+\usepackage{listings}
+\usepackage{etoolbox}
+\usepackage[final]{pdfpages}
+\usepackage{bigstrut}
+\usepackage{hyperref}
+\usepackage{longtable}
+% Carregar o pacote hyperref aqui
+
+% Pacotes adicionais
+\usepackage{lipsum}
+
+\newcommand{\Csh}{C{\#}}
+
+% Reconfiguração do tamanho da fonte dos capítulos
+\captionstyle{\raggedright}
+\renewcommand{\ABNTEXchapterfontsize}{\bfseries\Large}
+\renewcommand{\ABNTEXpartfont}{\ABNTEXchapterfont}
+\renewcommand{\ABNTEXpartfontsize}{\ABNTEXchapterfontsize}
+\renewcommand{\ABNTEXsectionfont}{\ABNTEXchapterfont}
+\renewcommand{\ABNTEXsectionfontsize}{\bfseries\large}
+\renewcommand{\ABNTEXsubsectionfont}{\ABNTEXsectionfont}
+\renewcommand{\ABNTEXsubsectionfontsize}{\large}
+\renewcommand{\ABNTEXsubsubsectionfont}{\ABNTEXsubsectionfont}
+\renewcommand{\ABNTEXsubsubsectionfontsize}{\large}
+\renewcommand{\ABNTEXsubsubsubsectionfont}{\ABNTEXsubsectionfont}
+\renewcommand{\ABNTEXsubsubsubsectionfontsize}{\large}
+
+% Pacotes de citações
+\usepackage[brazilian,hyperpageref]{backref}
+\usepackage[alf,abnt-emphasize=bf,abnt-etal-text=emph]{abntex2cite}
+\usepackage{url6023}
+
+% Listagens
+\definecolor{corComentario}{RGB}{150,150,150}
+\definecolor{corString}{RGB}{206,123,0}
+\definecolor{corPalavraChave}{RGB}{0,0,230}
+\lstset{
+    numbers=left,
+    stepnumber=1,
+    firstnumber=1,
+    numberstyle=\footnotesize,
+    extendedchars=true,
+    breaklines=true,
+    lineskip=0pt,
+    frame=tb,
+    basicstyle=\ttfamily\footnotesize,
+    showstringspaces=false,
+    stringstyle=\color{corString},
+    commentstyle=\color{corComentario},
+    keywordstyle=\color{corPalavraChave}
+}
+
+% Definições de variáveis do documento
+\newcolumntype{Y}{>{\centering\arraybackslash}X}
+\newcommand{\ano}[1]{\def \oano {#1}}
+\newcommand{\imprimirano}{\oano}
+\newcommand{\mes}[1]{\def \omes {#1}}
+\newcommand{\imprimirmes}{\omes}
+\newcommand{\subtitulo}[1]{\def \osubtitulo {#1}}
+\newcommand{\imprimirsubtitulo}{\osubtitulo}
+
+\newcommand{\comp}[1]{\def \ocomp {#1}}
+\newcommand{\imprimircomp}{\ocomp}
+\newcommand{\grau}[1]{\def \ograu {#1}}
+\newcommand{\imprimirgrau}{\ograu}
+\newcommand{\curso}[1]{\def \ocurso {#1}}
+\newcommand{\imprimircurso}{\ocurso}
+
+% Comando para inserir autor e ano
+\newcommand{\citeauthorandyear}[1]{\citeauthoronline{#1} (\citeyear{#1})}
+
+% Novo list of (listings) para Quadros
+\newcommand{\quadroname}{Quadro}
+\newcommand{\listofquadrosname}{Lista de quadros}
+\newfloat[chapter]{quadro}{loq}{\quadroname}
+\newlistof{listofquadros}{loq}{\listofquadrosname}
+\newlistentry{quadro}{loq}{0}
+\setfloatadjustment{quadro}{\centering}
+\counterwithout{quadro}{chapter}
+\renewcommand{\cftquadroname}{\quadroname\space}
+\renewcommand*{\cftquadroaftersnum}{\hfill--\hfill}
+\setfloatlocations{quadro}{hbtp}
+
+% Espaçamentos entre linhas e parágrafos 
+\setlength{\parindent}{1.3cm}
+\setlength{\parskip}{0.2cm}
+
+% Configurações de aparência do PDF final
+\definecolor{blue}{RGB}{41,5,195}
+\makeatletter
+\hypersetup{
+    pdftitle={\@title},
+    pdfauthor={\@author},
+    pdfsubject={\imprimirpreambulo},
+    pdfcreator={Equipe Tamba},
+    pdfkeywords={Tamba, pesca, análise orientada a objetos, UML},
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    filecolor=black,
+    urlcolor=black,
+    bookmarksdepth=4
+}
+\makeatother
+
+% Configurações para atender às regras da ABNT
+\usepackage{amsmath, amsfonts, amssymb}
+
+% Informações de dados para CAPA e FOLHA DE ROSTO
+\ano{2026}
+\mes{DEZEMBRO}
+\local{BRAGANÇA PAULISTA}
+%\area{Desenvolvimento de \emph{software}}
+
+% Informações do Curso, grau, coorientador, orientador
+%\orientador{Profa. Dra. Ana Paula Müller Giancoli}
+\comp{Análise Orientada a Objetos (BRAAOOB)}
+% Informações do Título e subtítulo
+\titulo{Tamba}
+\subtitulo{Projeto Semestral do 3o. módulo do Curso ADS}
+
+% Informações dos autores e instituição
+\autor{Lucas Nogueira Sanchez\\Vinicius Aparecido da Silva\\Leticia Zavazi de Almeida\\Henrique Rachid\\Fernando Henrique Camargo\\David Miqueias Santos Paixão}
+\instituicao{\textbf{Instituto Federal de Educação, Ciência e Tecnologia de São Paulo\\Campus Bragança Paulista}}
+
+
+% compila o índice
+\makeindex
+
+% INÍCIO DO DOCUMENTO
+\begin{document}
+\selectlanguage{brazil}
+\frenchspacing 
+
+% Elementos Pré Textuais 
+% \pretextual
+\input{pre01Capa}
+
+\cleardoublepage
+
+
+% inserir o sumário
+\pdfbookmark[0]{\contentsname}{toc}
+\tableofcontents*
+\cleardoublepage
+
+% Elementos Textuais 
+\textual
+\input{capitulo01Introducao}
+\input{capitulo02Desenvolvimento}
+\input{capitulo04Conclusao}
+
+% Elementos Pós Textuais 
+
+\bibliography{referencias}
+
+
+\end{document}

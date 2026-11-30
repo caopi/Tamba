@@ -1,0 +1,2599 @@
+\chapter{Desenvolvimento}
+\label{cap:02}
+
+\section{Introdução}
+
+A ideia surgiu da percepção de que os pescadores já registram suas capturas, mas de forma informal: fotos soltas no celular e mensagens em grupos, sem organização, histórico ou reconhecimento pelo progresso. O projeto propôs reunir esses registros em um só lugar, com dados conferidos, e transformar a variedade de espécies pescadas em uma coleção a completar. O nome faz referência ao tambaqui, espécie emblemática da pesca brasileira e comum nos pesqueiros da região de Bragança Paulista.
+
+Os objetivos foram organizados em quatro módulos:
+
+\begin{itemize}
+    \item \textbf{Dex/Coleção:} catálogo de espécies com \textit{status} de captura, raridade, favoritas, progresso geral e ficha de cada espécie.
+
+    \item \textbf{Registro de captura:} cadastro de capturas com fotos, espécie, peso, comprimento, local, data e anotações, com validação de plausibilidade.
+
+    \item \textbf{\textit{Feed} social:} linha do tempo de fotos com as capturas de outros pescadores, curtidas, comentários, compartilhamento, denúncia e notificações.
+
+    \item \textbf{Perfil:} dados do usuário, estatísticas, histórico de capturas, seguidores e configurações.
+\end{itemize}
+
+A opção por uma aplicação \textit{web} responsiva, em vez de aplicativos nativos, permitiu atender computador e celular com uma única base de código ao longo de um semestre.
+
+\section{Características da Aplicação}
+
+\subsection{Atores e seus papéis}
+
+\begin{itemize}
+    \item {Usuário (Pescador):} cadastrado no sistema e identificado por um código único. Possui nome, apelido (\textit{nickname}), \textit{e-mail}, senha e foto de perfil. Registra capturas, mantém sua Dex, interage no \textit{feed} e segue outros usuários.
+
+    \item {Administrador:} usuário com papel de administrador. Mantém o catálogo de espécies (nomes, foto e crédito, raridade, faixas plausíveis de peso e comprimento, curiosidades) e a lista de pesqueiros, modera o conteúdo denunciado e desativa ou reativa contas de usuários. Usa as mesmas telas dos demais usuários, onde os controles de administração aparecem apenas para ele.
+
+    \item {Geolocalização / Sistema de mapa (externo):} o serviço de localização do aparelho fornece a coordenada da captura, quando o usuário a solicita, e o serviço de mapas do OpenStreetMap (Nominatim) informa a cidade e a UF correspondentes a uma coordenada aproximada.
+\end{itemize}
+
+\subsection{Classes de usuários e características}
+
+Os usuários e suas características são descritos no Quadro~\ref{tab:quadroClasses}.
+
+\begin{quadro}[!htbp]
+\centering
+\caption{Classes de usuários e características}
+\label{tab:quadroClasses}
+	\begin{tabular}{ | m{4cm} | m{10cm} | }
+		\hline
+		\cellcolor{gray!20}\textbf{Classe} & \cellcolor{gray!20}\textbf{Descrição} \\ \hline
+		Administradores & Responsáveis pelo gerenciamento do sistema, dos servidores e do banco de dados, pela manutenção do catálogo de espécies e da lista de pesqueiros e pela moderação do conteúdo publicado no \textit{feed}. \\ \hline
+		Usuários (Pescadores) & Pessoas que utilizam a aplicação no dia a dia: registram suas capturas, acompanham o progresso da coleção, publicam e interagem no \textit{feed} social e mantêm seu perfil. \\ \hline
+		Desenvolvedores & Responsáveis pela criação e implementação do \textit{software}; desenvolvem a interface e a API, garantindo que funcionem corretamente, sejam seguras e atendam aos requisitos definidos. \\ \hline
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+
+\section{Arquitetura física}
+
+A arquitetura física adota o modelo cliente-servidor em três camadas. O cliente é o navegador do computador ou do celular, que carrega a interface a partir de um serviço de hospedagem de arquivos estáticos (Vercel). A interface conversa, por HTTPS, com a API, hospedada em um contêiner na plataforma Railway, que guarda as fotos enviadas pelos usuários em um volume de disco persistente. A API acessa o banco de dados MySQL pela rede privada da mesma plataforma e, quando precisa descobrir a cidade de uma coordenada, consulta o serviço externo de mapas do OpenStreetMap. A Figura~\ref{fig:arqfisica} apresenta este modelo.
+
+\begin{figure}[!htbp]
+	\centering
+	\caption{Processo de funcionamento da aplicação.}
+	\fbox{\includegraphics[scale=0.72]{imagens/fig_arquiteturaFisica.png}}
+	\legend{Fonte: Autoria própria (2026)}
+	\label{fig:arqfisica}
+\end{figure}
+
+\subsection{Tecnologias utilizadas}
+
+As tecnologias utilizadas foram definidas com base no conhecimento prévio da equipe, na necessidade de atender computador e celular com uma única base de código e no custo de hospedagem compatível com um projeto acadêmico.
+
+\begin{itemize}
+    \item {Plataforma de desenvolvimento:} O código foi escrito no \textit{\citeonline{vstudio}}, com controle de versão em Git e repositório no \textit{\citeonline{git}}.
+
+    \item {\textit{Front-end}:} Trata-se da parte responsável pela interface gráfica com o usuário, ou seja, o que ele vê e com o que interage na aplicação. Os estilos são escritos em CSS puro, um arquivo por tela. Foram utilizados:
+        \begin{itemize}
+        \item {\textit{\citeonline{react}}:} Biblioteca para a construção das telas, com o React Router 7 na navegação entre elas;
+        \item {\textit{\citeonline{vite}}:} Ferramenta que executa a interface em desenvolvimento e gera os arquivos estáticos publicados;
+        \item {\textit{\citeonline{typescript}}:} Linguagem da interface, que acrescenta tipos ao JavaScript.
+        \end{itemize}
+
+    \item {\textit{Back-end}:} Trata-se da parte responsável pelas regras de negócio, pelo armazenamento dos dados e pela comunicação com os demais serviços. A validação dos dados recebidos usa a biblioteca Zod, a sessão usa JWT (\textit{JSON Web Token}), as senhas são armazenadas com bcrypt e a geocodificação reversa da coordenada da captura usa o Nominatim (OpenStreetMap). Foram utilizados:
+        \begin{itemize}
+        \item {\textit{\citeonline{node}}:} Ambiente de execução da API, escrita em JavaScript com módulos ES;
+        \item {\textit{\citeonline{express}}:} Estrutura para as rotas e os \textit{middlewares} da API.
+        \end{itemize}
+
+    \item {Banco de dados:}
+        \begin{itemize}
+        \item {\textit{\citeonline{mysql}}:} Sistema de gerenciamento de banco de dados relacional que armazena os dados da aplicação;
+        \item {\textit{\citeonline{mysql2}}:} Biblioteca de acesso ao banco, usada com SQL escrito à mão e consultas parametrizadas, sem mapeamento objeto-relacional.
+        \end{itemize}
+
+    \item {Hospedagem:}
+        \begin{itemize}
+        \item {\textit{\citeonline{vercel}}:} Hospedagem dos arquivos estáticos da interface;
+        \item {\textit{\citeonline{railway}}:} Hospedagem da API, do banco de dados e do volume das fotos.
+        \end{itemize}
+\end{itemize}
+
+
+\section{Arquitetura lógica}
+
+Na arquitetura lógica da aplicação, foram definidos os diferentes componentes e módulos que interagem para atender às requisições do usuário. A API é organizada em camadas: as rotas apenas ligam cada caminho ao seu controlador; os controladores traduzem a requisição HTTP em argumentos; os serviços concentram as regras de negócio e a validação; e os modelos executam o SQL no banco de dados. Cada regra de negócio fica em um único serviço, identificada pelo seu código (RGN-xx) em comentário no código-fonte.
+
+A Figura~\ref{fig:arqlogica} apresenta de forma simplificada a estrutura utilizada.
+
+\begin{itemize}
+    \item \textit{Front-end}: aplicação de página única, com uma pasta por tela. Nenhuma tela chama a API diretamente: todo acesso passa por um módulo cliente, que injeta o \textit{token} de sessão e trata os erros. As fotos são comprimidas no próprio aparelho antes do envio.
+
+    \item \textit{Back-end}: API REST sob o prefixo \texttt{/\allowbreak{}api}, dividida em rotas, controladores, serviços e modelos. A autenticação é feita por um \textit{middleware} que valida o JWT; as rotas de administração passam ainda por um \textit{middleware} que exige o papel de administrador.
+
+    \item {Banco de dados:} o esquema versionado em arquivos de \textit{migration} numerados. Restrições como unicidade de \textit{e-mail} e de apelido, uma curtida por usuário e captura e a proibição de seguir a si mesmo também são garantidas no próprio banco.
+
+    \item {Mapeamento Objeto-Relacional (ORM):} não foi utilizado. As consultas são escritas em SQL e executadas com \textit{prepared statements}; funções de mapeamento em cada modelo convertem as colunas do banco (\textit{snake\_case}) nos objetos da API (\textit{camelCase}). A decisão priorizou o controle direto sobre as consultas e a simplicidade.
+
+    \item Tecnologia \textit{web} e integração: interface e API se comunicam por HTTPS com JSON; as fotos são enviadas como \textit{multipart/form-data}. A única integração externa é a geocodificação reversa, consultada pela API apenas quando necessário.
+\end{itemize}
+
+\begin{figure}[!htbp]
+	\centering
+	\caption{Arquitetura lógica com as principais tecnologias.}
+	\fbox{\includegraphics[scale=0.72]{imagens/fig_arquiteturaLogica.png}}
+	\legend{Fonte: Autoria própria (2026)}
+	\label{fig:arqlogica}
+\end{figure}
+
+\FloatBarrier
+
+\newpage
+\subsection{Diagrama de caso de uso}
+
+De acordo com \citeonline{bezerra}, o modelo de casos de uso representa as funcionalidades observáveis externamente do sistema e os elementos externos que interagem com elas. Os requisitos foram agrupados, e na fase de análise foram definidos os casos de uso. A Figura~\ref{fig:diagramacasouso} representa o diagrama de caso de uso da aplicação, com três atores e doze casos de uso. A validação da faixa plausível aparece como caso incluído em ``Registrar Captura'': o sistema compara peso e comprimento com a faixa da espécie e exige a confirmação do usuário quando o valor está fora dela. A relação de extensão entre ``Interagir com \textit{post}'' e ``Moderar conteúdo'' representa a denúncia de um \textit{post}, que ocorre apenas em determinadas condições.
+
+\begin{figure}[!htbp]
+	\centering
+	\caption{Diagrama de caso de uso.}
+	\fbox{\includegraphics[scale=0.52]{imagens/fig_casoDeUso.png}}
+	\legend{Fonte: Autoria própria (2026)}
+	\label{fig:diagramacasouso}
+\end{figure}
+
+\FloatBarrier
+
+\newpage
+\subsection{Requisitos funcionais}
+
+Na definição dos requisitos funcionais para o desenvolvimento da aplicação, os requisitos foram agrupados por caso de uso, conforme apresentado nos Quadros~\ref{tab:casosreq}, \ref{tab:casosreqb}, \ref{tab:casosreqc} e~\ref{tab:casosreqd}.
+
+\begin{quadro}[!htbp]
+\centering
+\caption{Casos de Uso x Requisitos funcionais (REQ-01 a REQ-13)}
+\label{tab:casosreq}
+	\begin{tabular}{ | m{1.7cm} | m{4cm} | m{8.7cm} | }
+		\hline
+		\cellcolor{gray!20}\textbf{Nº} & \cellcolor{gray!20}\textbf{Caso de Uso} & \cellcolor{gray!20}\textbf{Descrição resumida} \\ \hline
+		REQ-01 & UC 0001 -- Acesso/Autenticação & Acesso de usuários por meio de interface. \\ \hline
+		REQ-02 & UC 0001 -- Acesso/Autenticação & Acesso de usuários com identificação e senha. \\ \hline
+		REQ-03 & UC 0001 -- Acesso/Autenticação & Acesso de administradores pela mesma interface dos usuários; os controles de administração aparecem apenas para eles, dentro das telas comuns. \\ \hline
+		REQ-04 & UC 0001 -- Acesso/Autenticação & Acesso de administrador(a) com identificação e senha. \\ \hline
+		REQ-05 & UC 0002 -- Manter usuário & Cadastrar informações de usuário(a). \\ \hline
+		REQ-06 & UC 0002 -- Manter usuário & Consultar usuário(a). \\ \hline
+		REQ-07 & UC 0002 -- Manter usuário & Atualizar dados de usuário(a). \\ \hline
+		REQ-08 & UC 0002 -- Manter usuário & Desativar e reativar a conta de um(a) usuário(a) (administrador); a conta desativada não acessa o sistema e deixa de aparecer no \textit{feed} e nas buscas. \\ \hline
+		REQ-09 & UC 0003 -- Consultar Dex & Exibir progresso geral da coleção (X/Y coletados) com barra de porcentagem. \\ \hline
+		REQ-10 & UC 0003 -- Consultar Dex & Listar espécies em grade com foto/ilustração, nome popular e nome científico. \\ \hline
+		REQ-11 & UC 0003 -- Consultar Dex & Indicar \textit{status} por espécie (capturado, não capturado, favorito). \\ \hline
+		REQ-12 & UC 0003 -- Consultar Dex & Classificar raridade da espécie (comum, incomum, raro etc.). \\ \hline
+		REQ-13 & UC 0003 -- Consultar Dex & Permitir marcar/desmarcar espécie como favorita. \\ \hline
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\begin{quadro}[!htbp]
+\centering
+\caption{Casos de Uso x Requisitos funcionais (REQ-14 a REQ-25)}
+\label{tab:casosreqb}
+	\begin{tabular}{ | m{1.7cm} | m{4cm} | m{8.7cm} | }
+		\hline
+		\cellcolor{gray!20}\textbf{Nº} & \cellcolor{gray!20}\textbf{Caso de Uso} & \cellcolor{gray!20}\textbf{Descrição resumida} \\ \hline
+		REQ-14 & UC 0003 -- Consultar Dex & Ao tocar numa espécie, abrir a ficha com habitat, iscas recomendadas, faixa plausível de peso e comprimento e curiosidades e, se o usuário já a capturou, o recorde pessoal (maior peso, maior comprimento, total de capturas e data da última captura). \\ \hline
+		REQ-15 & UC 0004 -- Registrar captura & \textit{Upload} de foto (câmera ou galeria), com suporte a múltiplas fotos. \\ \hline
+		REQ-16 & UC 0004 -- Registrar captura & Seleção de espécie via busca. \\ \hline
+		REQ-17 & UC 0004 -- Registrar captura & Campo de peso com \textit{input} numérico. \\ \hline
+		REQ-18 & UC 0004 -- Registrar captura & Campo de comprimento. \\ \hline
+		REQ-19 & UC 0004 -- Registrar captura & Local da captura: escolha de um pesqueiro cadastrado, com busca por nome ou cidade, ou nome do local e cidade digitados. \\ \hline
+		REQ-20 & UC 0004 -- Registrar captura & Registro opcional da coordenada atual pelo GPS do aparelho, a pedido do usuário; sem pesqueiro nem cidade informada, a região (cidade e UF) é obtida a partir da coordenada. \\ \hline
+		REQ-21 & UC 0004 -- Registrar captura & Data da captura. \\ \hline
+		REQ-22 & UC 0004 -- Registrar captura & Campo de anotações opcionais (clima, isca, equipamento). \\ \hline
+		REQ-23 & UC 0004 -- Registrar captura & Botão ``Salvar Captura'' grava o registro e atualiza a Dex. \\ \hline
+		REQ-24 & UC 0004 -- Registrar captura & Validar espécie x peso/comprimento (alertar se fora da faixa plausível, evitando fraude/erro de digitação). \\ \hline
+		REQ-25 & UC 0004 -- Registrar captura & Enviar cada foto assim que escolhida, com indicador de progresso e reenvio individual da foto cujo envio falhar. \\ \hline
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\begin{quadro}[!htbp]
+\centering
+\caption{Casos de Uso x Requisitos funcionais (REQ-26 a REQ-40)}
+\label{tab:casosreqc}
+	\begin{tabular}{ | m{1.7cm} | m{4cm} | m{8.7cm} | }
+		\hline
+		\cellcolor{gray!20}\textbf{Nº} & \cellcolor{gray!20}\textbf{Caso de Uso} & \cellcolor{gray!20}\textbf{Descrição resumida} \\ \hline
+		REQ-26 & UC 0005 -- Visualizar \textit{feed} & Exibir \textit{feed} em formato de fotos com as capturas de quem o usuário segue. \\ \hline
+		REQ-27 & UC 0005 -- Visualizar \textit{feed} & Cada \textit{post} no \textit{feed} deve mostrar: fotos da captura, autor, espécie, peso/comprimento, local e data. \\ \hline
+		REQ-28 & UC 0005 -- Visualizar \textit{feed} & Alternar entre ``Seguindo'' e ``Todos/Descobrir''. \\ \hline
+		REQ-29 & UC 0006 -- Interagir com \textit{post} & Curtir e comentar cada \textit{post}. \\ \hline
+		REQ-30 & UC 0005 -- Visualizar \textit{feed} & Tocar no \textit{post} para abrir detalhe completo da captura. \\ \hline
+		REQ-31 & UC 0005 -- Visualizar \textit{feed} & Tocar no avatar/nome do autor para ir ao perfil dele. \\ \hline
+		REQ-32 & UC 0005 -- Visualizar \textit{feed} & Recarregar o \textit{feed} ao abrir a tela e ao trocar de aba, com \textit{scroll} infinito e paginação. \\ \hline
+		REQ-33 & UC 0006 -- Interagir com \textit{post} & Compartilhar \textit{post} (externo --- \textit{WhatsApp}, \textit{Instagram} etc.). \\ \hline
+		REQ-34 & UC 0006 -- Interagir com \textit{post} & Denunciar/reportar \textit{post} impróprio. \\ \hline
+		REQ-35 & UC 0007 -- Manter perfil & Definir, nas Configurações, a ordenação do \textit{feed}: por engajamento (curtidas e comentários), que é o padrão, ou cronológica. \\ \hline
+		REQ-36 & UC 0005 -- Visualizar \textit{feed} & Estado vazio: se o usuário não segue ninguém, sugerir perfis para seguir. \\ \hline
+		REQ-37 & UC 0007 -- Manter perfil & Exibir avatar, nome e estatísticas gerais (total capturado, espécies únicas, maior peixe). \\ \hline
+		REQ-38 & UC 0007 -- Manter perfil & Histórico de capturas do próprio usuário. \\ \hline
+		REQ-39 & UC 0007 -- Manter perfil & Edição de dados pessoais e foto. \\ \hline
+		REQ-40 & UC 0007 -- Manter perfil & Configurações (notificações, privacidade da localização, unidades de medida e ordenação do \textit{feed}). \\ \hline
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\begin{quadro}[!htbp]
+\centering
+\caption{Casos de Uso x Requisitos funcionais (REQ-41 a REQ-45)}
+\label{tab:casosreqd}
+	\begin{tabular}{ | m{1.7cm} | m{4cm} | m{8.7cm} | }
+		\hline
+		\cellcolor{gray!20}\textbf{Nº} & \cellcolor{gray!20}\textbf{Caso de Uso} & \cellcolor{gray!20}\textbf{Descrição resumida} \\ \hline
+		REQ-41 & UC 0008 -- Seguir usuário & Seguir/deixar de seguir outros usuários. \\ \hline
+		REQ-42 & UC 0008 -- Seguir usuário & Buscar usuários por nome/\textit{nickname}. \\ \hline
+		REQ-43 & UC 0009 -- Notificar usuário & Notificações de interações (curtida, comentário, novo seguidor). \\ \hline
+		REQ-44 & UC 0010 -- Manter espécie & Administrador cadastra, consulta, atualiza, desativa e reativa espécies do catálogo (nomes, foto e crédito, raridade, faixa plausível de peso/comprimento, curiosidades). \\ \hline
+		REQ-45 & UC 0012 -- Manter pesqueiro & Administrador cadastra, edita, desativa e reativa pesqueiros (nome e cidade/UF) na própria tela de registro de captura; pesqueiro desativado deixa de ser oferecido em captura nova. \\ \hline
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+
+\newpage
+\subsection{Requisitos de regras de negócio}
+
+Os requisitos de regras de negócio são adequados à aplicação e apresentados nos Quadros~\ref{tab:reqregrasnegocio} e~\ref{tab:reqregrasnegociob}.
+
+\begin{quadro}[!htbp]
+\centering
+\caption{Requisitos de regras de negócio (RGN-01 a RGN-16)}
+\label{tab:reqregrasnegocio}
+	\begin{tabular}{ | m{1.7cm} | m{2.3cm} | m{10.4cm} | }
+		\hline
+		\cellcolor{gray!20}\textbf{Nº} & \cellcolor{gray!20}\textbf{Área de negócio} & \cellcolor{gray!20}\textbf{Descrição resumida} \\ \hline
+		RGN-01 & Usuário & O \textit{e-mail} deve ser único e válido. A exigência de confirmação do \textit{e-mail} antes do primeiro acesso é configurável e está desligada na versão publicada. \\ \hline
+		RGN-02 & Usuário & O \textit{nickname} deve ser único no sistema. \\ \hline
+		RGN-03 & Usuário & A senha deve conter pelo menos 8 caracteres. \\ \hline
+		RGN-04 & \textit{Login} & O \textit{login} é feito apenas por usuários ativos. \\ \hline
+		RGN-05 & \textit{Login} & O usuário é bloqueado na entrada se não validar as credenciais. \\ \hline
+		RGN-06 & Perfil & Apenas usuários autenticados podem editar seus próprios dados. \\ \hline
+		RGN-07 & Captura & Toda captura deve possuir espécie, pelo menos uma foto e data; a data não pode ser futura. \\ \hline
+		RGN-08 & Captura & Peso e comprimento devem ser maiores que zero; valores fora da faixa plausível da espécie exigem confirmação do usuário e são sinalizados para revisão. \\ \hline
+		RGN-09 & Captura & Somente o autor pode editar ou excluir uma captura; a exclusão recalcula as estatísticas e a Dex. \\ \hline
+		RGN-10 & Dex & Uma espécie passa ao \textit{status} ``capturado'' apenas após a primeira captura válida ser salva. \\ \hline
+		RGN-11 & Dex & A raridade de cada espécie é definida pelo administrador no catálogo, não pelo usuário. \\ \hline
+		RGN-12 & \textit{Feed} & Só aparecem no \textit{feed} capturas de usuários ativos e não ocultas por moderação. \\ \hline
+		RGN-13 & \textit{Feed} & A localização exata da captura só é exibida a terceiros se o autor permitir nas configurações de privacidade; caso contrário, exibe-se apenas cidade/região. \\ \hline
+		RGN-14 & \textit{Feed} & Um \textit{post} denunciado por múltiplos usuários fica oculto até a análise do administrador. \\ \hline
+		RGN-15 & Social & Um usuário não pode seguir a si mesmo nem curtir o mesmo \textit{post} mais de uma vez. \\ \hline
+		RGN-16 & Espécie & Só administradores podem cadastrar, alterar ou excluir espécies do catálogo. \\ \hline
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\begin{quadro}[!htbp]
+\centering
+\caption{Requisitos de regras de negócio (RGN-17 a RGN-19)}
+\label{tab:reqregrasnegociob}
+	\begin{tabular}{ | m{1.7cm} | m{2.3cm} | m{10.4cm} | }
+		\hline
+		\cellcolor{gray!20}\textbf{Nº} & \cellcolor{gray!20}\textbf{Área de negócio} & \cellcolor{gray!20}\textbf{Descrição resumida} \\ \hline
+		RGN-17 & Espécie & Uma espécie com capturas registradas não pode ser excluída, apenas desativada; espécie desativada não pode ser escolhida em captura nova. \\ \hline
+		RGN-18 & Pesqueiro & Só administradores mantêm pesqueiros. Um pesqueiro com capturas registradas não pode ser excluído, apenas desativado; pesqueiro desativado não pode ser escolhido em captura nova. \\ \hline
+		RGN-19 & Usuário & O administrador não pode desativar a própria conta. \\ \hline
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+
+\newpage
+\subsection{Requisitos não funcionais}
+
+Segundo \citeonline{sommerville}, os requisitos não funcionais são restrições aos serviços ou funções oferecidos pelo sistema. Os da aplicação são listados nos Quadros~\ref{tab:reqnaofunc1} e~\ref{tab:reqnaofunc1b}.
+
+\begin{quadro}[!htbp]
+\centering
+\caption{Requisitos não funcionais (RNF-01 a RNF-11)}
+\label{tab:reqnaofunc1}
+	\begin{tabular}{ | m{1.7cm} | m{4cm} | m{8.7cm} | }
+		\hline
+		\cellcolor{gray!20}\textbf{Nº} & \cellcolor{gray!20}\textbf{Quanto a(o):} & \cellcolor{gray!20}\textbf{Descrição resumida} \\ \hline
+		RNF-01 & Segurança/Privacidade & Proteção de dados pessoais: senha armazenada apenas como \textit{hash}, acesso autenticado por \textit{token}, cada usuário altera somente os próprios dados e as fotos perdem os metadados (inclusive o GPS) antes do envio. \\ \hline
+		RNF-02 & Desempenho & Resposta rápida às ações dos usuários. \\ \hline
+		RNF-03 & Disponibilidade & Disponibilidade do sistema 24 horas. \\ \hline
+		RNF-04 & Interface do Usuário & Interface intuitiva e de fácil utilização. \\ \hline
+		RNF-05 & Compatibilidade & Acesso pelos navegadores atuais, em computador e em celular (Android e iOS), com interface responsiva. \\ \hline
+		RNF-06 & \textit{Backup}/Recuperação & Obtenção/recuperação de dados em caso de falha. \\ \hline
+		RNF-07 & Controle de Acesso & Limite de tentativas no \textit{login}, no cadastro e no reenvio da confirmação, e de envios de fotos por usuário; erros internos registrados no \textit{log} do servidor. \\ \hline
+		RNF-08 & Plataforma & Aplicação \textit{web} responsiva, sem aplicativo nativo; no celular, pode ser instalada na tela inicial e aberta em tela cheia (PWA). \\ \hline
+		RNF-09 & Desempenho & \textit{Upload} de foto e salvamento de captura devem ser rápidos, com compressão de imagem no dispositivo. \\ \hline
+		RNF-10 & Conectividade & O uso do sistema exige conexão com a internet; se um envio falhar, os dados preenchidos e as fotos já enviadas permanecem no formulário para nova tentativa. \\ \hline
+		RNF-11 & Segurança/Privacidade & Segurança e privacidade da localização exata da captura. \\ \hline
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\begin{quadro}[!htbp]
+\centering
+\caption{Requisitos não funcionais (RNF-12 a RNF-13)}
+\label{tab:reqnaofunc1b}
+	\begin{tabular}{ | m{1.7cm} | m{4cm} | m{8.7cm} | }
+		\hline
+		\cellcolor{gray!20}\textbf{Nº} & \cellcolor{gray!20}\textbf{Quanto a(o):} & \cellcolor{gray!20}\textbf{Descrição resumida} \\ \hline
+		RNF-12 & Escalabilidade & \textit{Feed} paginado com rolagem infinita, miniaturas na grade da Dex e compressão das fotos no aparelho, para que o volume de dados de cada tela não cresça com a base de usuários. \\ \hline
+		RNF-13 & Acessibilidade & Acessibilidade (contraste, tamanho de fonte, leitura por voz). \\ \hline
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+
+\newpage
+\subsection{Especificações funcionais}
+
+Aborda-se agora o detalhamento das especificações funcionais do sistema, na seguinte ordem:
+
+- Especificação UC 0001: Acesso/Autenticação.
+
+- Especificação UC 0002: Manter usuário.
+
+- Especificação UC 0003: Consultar Dex.
+
+- Especificação UC 0004: Registrar Captura.
+
+- Especificação UC 0005: Visualizar \textit{feed}.
+
+- Especificação UC 0006: Interagir com \textit{post}.
+
+- Especificação UC 0007: Manter perfil.
+
+- Especificação UC 0008: Seguir usuário.
+
+- Especificação UC 0009: Notificar usuário.
+
+- Especificação UC 0010: Manter espécie.
+
+- Especificação UC 0011: Moderar conteúdo.
+
+- Especificação UC 0012: Manter pesqueiro.
+
+Em cada especificação, o campo Regras de Negócio indica também onde a regra é aplicada no código da API (serviço e função), e as mensagens reproduzem o texto exibido pelo sistema. Quando a verificação de um campo é feita pelo próprio navegador (campo obrigatório ou fora do formato), a especificação indica o campo sem um código de mensagem, pois o texto é o do navegador. Os códigos de mensagem são únicos no documento: uma mensagem exibida em mais de um caso de uso mantém o mesmo código em todos.
+
+Falhas de comunicação com o servidor podem ocorrer em qualquer tela; em todas, o sistema exibe a mensagem de erro e mantém o que já foi preenchido. Para não repetir essa exceção em cada especificação, ela é descrita uma única vez, no UC 0004 (E11).
+
+As interfaces citadas nas especificações são as telas da aplicação, apresentadas junto de cada caso de uso; a Seção~\ref{sec:prototipos} descreve como foram elaboradas.
+
+\newpage
+\subsubsection{Especificação UC 0001: Acesso/Autenticação}
+
+\begin{center}
+    \begin{tabular}{ | c | }
+        \hline
+        \textbf{TAMBA}\\
+        \textbf{ESPECIFICAÇÃO FUNCIONAL: UC 0001 - Acesso/Autenticação}\\
+        \hline
+    \end{tabular}
+\end{center}
+
+\textbf{Descrição Resumida do Caso de Uso}
+
+Este caso de uso descreve o acesso de usuários e administradores ao sistema com \textit{e-mail} e senha, na mesma tela, e o encerramento da sessão. Uma sessão aberta vale por sete dias; se ela expirar ou a conta for desativada durante o uso, o sistema leva o usuário de volta ao \textit{login} e, depois de entrar, à tela em que ele estava. Quando a confirmação de \textit{e-mail} está ativa na configuração do sistema, uma conta só entra depois de confirmada.
+
+A especificação completa é apresentada nos Quadros~\ref{tab:uc0001a}, \ref{tab:uc0001b}, \ref{tab:uc0001c} e~\ref{tab:uc0001d}.
+
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0001 - Acesso/Autenticação (parte 1 de 4)}
+\label{tab:uc0001a}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Atores} & \cellcolor{gray!10}Usuário, Administrador. \\ \hline
+
+		\textbf{Pré-Condição} & O Usuário ou Administrador deve possuir uma conta cadastrada (UC 0002). \\ \hline
+
+		\cellcolor{gray!10}\textbf{Fluxo Principal} & \cellcolor{gray!10}\textbf{P01.} O Usuário acessa o sistema; sem sessão ativa, o Sistema exibe a tela de \textit{login}.
+
+		\textbf{P02.} O Usuário informa \textit{e-mail} e senha e seleciona ``Entrar''.
+
+		\textbf{P03.} O Sistema verifica se o \textit{e-mail} e a senha correspondem a uma conta.
+
+		\textbf{P04.} O Sistema verifica se a conta está ativa.
+
+		\textbf{P05.} O Sistema inicia a sessão, válida por sete dias, e exibe a Dex, ou a tela que o Usuário tentava abrir antes de entrar.
+
+		\textbf{P06.} Se a conta tem o papel de administrador, o Sistema passa a exibir os controles de administração dentro das telas comuns.
+
+		\textbf{P07.} O caso de uso termina. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0001 - Acesso/Autenticação (parte 2 de 4)}
+\label{tab:uc0001b}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\textbf{Fluxos Alternativos} & \textbf{A01 [P01] - Encerramento da sessão}
+
+		1. No Perfil, o Usuário seleciona ``Sair''.
+
+		2. O Sistema descarta a sessão e exibe a tela de \textit{login}.
+
+		3. O caso de uso termina.
+
+		\textbf{A02 [P05] - Sessão encerrada durante o uso}
+
+		1. A sessão expira ou a conta é desativada por um administrador, e a próxima ação do Usuário é recusada pelo servidor.
+
+		2. O Sistema descarta a sessão e exibe a tela de \textit{login} com a mensagem MSG004.
+
+		3. O caso de uso continua a execução no passo [P02]; após o \textit{login}, o Sistema retorna à tela em que o Usuário estava.
+
+		\textbf{A03 [P04] - Conta aguardando confirmação de \textit{e-mail}}
+
+		1. Com a confirmação de \textit{e-mail} ativa, o Sistema exibe a mensagem MSG005 e o formulário de reenvio do \textit{link}.
+
+		2. O Usuário informa o \textit{e-mail} e seleciona ``Reenviar \textit{link} de confirmação''.
+
+		3. O Sistema gera um novo \textit{link}, válido por 24 horas, invalida o anterior e exibe a mensagem MSG006.
+
+		4. O Usuário abre o \textit{link} recebido; o Sistema ativa a conta e exibe a mensagem MSG007.
+
+		5. O caso de uso continua a execução no passo [P02]. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Exceções} & \cellcolor{gray!10}\textbf{E01 [P02] - Campo vazio ou \textit{e-mail} fora do formato}
+
+		1. O navegador indica o campo a corrigir; nada é enviado ao servidor.
+
+		2. Retorna ao passo [P02].
+
+		\textbf{E02 [P03] - Credenciais inválidas}
+
+		1. O Sistema exibe a mensagem MSG001, sem informar se o \textit{e-mail} existe.
+
+		2. Retorna ao passo [P02].
+
+		\textbf{E03 [P03] - Excesso de tentativas}
+
+		1. Após dez tentativas malsucedidas em quinze minutos a partir da mesma origem, o Sistema exibe a mensagem MSG002.
+
+		2. Retorna ao passo [P02], após a espera. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0001 - Acesso/Autenticação (parte 3 de 4)}
+\label{tab:uc0001c}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Exceções (continuação)} & \cellcolor{gray!10}\textbf{E04 [P04] - Conta desativada por um administrador}
+
+		1. O Sistema exibe a mensagem MSG003.
+
+		2. O caso de uso termina.
+
+		\textbf{E05 [A03.4] - \textit{Link} expirado ou inválido}
+
+		1. O Sistema exibe a mensagem MSG008, se o \textit{link} passou de 24 horas, ou MSG009, se não é válido ou já foi usado.
+
+		2. Retorna ao passo [A03.2].
+
+		\textbf{E06 [A03.2] - Excesso de pedidos de reenvio}
+
+		1. O Sistema exibe a mensagem MSG010.
+
+		2. O caso de uso termina. \\ \hline
+
+		\textbf{Pós-Condição} & Acesso concedido ou negado. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Produtos Gerados} & \cellcolor{gray!10}Sessão autenticada do usuário. \\ \hline
+
+		\textbf{Requisitos} & REQ-01, REQ-02, REQ-03, REQ-04. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Regras de Negócio} & \cellcolor{gray!10}RGN-01 -- \texttt{auth.\allowbreak{}service}: \texttt{EXIGIR\_\allowbreak{}CONFIRMACAO}, \texttt{verifyEmail}, \texttt{resendVerification}.
+
+		RGN-04 -- \texttt{auth.\allowbreak{}service.\allowbreak{}login}; \textit{middleware} \texttt{requireAuth}.
+
+		RGN-05 -- \texttt{auth.\allowbreak{}service.\allowbreak{}login}. \\ \hline
+
+		\textbf{Casos de Uso Incluídos} & Não se aplica. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Casos de Uso Estendidos} & \cellcolor{gray!10}Não se aplica. \\ \hline
+
+		\textbf{Listagem de Mensagens} & MSG001: \textit{E-mail} ou senha incorretos.
+
+		MSG002: Muitas tentativas de \textit{login}. Espere alguns minutos e tente de novo.
+
+		MSG003: Esta conta foi desativada por um administrador.
+
+		MSG004: Sua sessão terminou (expirou ou a conta foi alterada). Entre novamente.
+
+		MSG005: Sua conta ainda não foi confirmada. Abra o \textit{link} que enviamos para \{\textit{e-mail}\} --- ou peça um novo logo abaixo.
+
+		MSG006: Se houver uma conta pendente com \{\textit{e-mail}\}, enviamos um \textit{link} novo. O anterior deixou de valer.
+
+		MSG007: \textit{E-mail} confirmado! Sua conta está ativa. Já pode entrar e registrar a primeira captura. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0001 - Acesso/Autenticação (parte 4 de 4)}
+\label{tab:uc0001d}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\textbf{Listagem de Mensagens (continuação)} & MSG008: \textit{Link} expirado. O \textit{link} de confirmação vale por 24 horas e esse já passou do prazo. Peça um novo abaixo.
+
+		MSG009: \textit{Link} inválido. Esse \textit{link} não é válido ou já foi usado. Se a conta já foi confirmada, é só entrar; se não, peça um novo \textit{link}.
+
+		MSG010: Muitos pedidos de reenvio. Tente de novo mais tarde. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Interfaces} & \cellcolor{gray!10}Interface001: \textit{Login} (Figura~\ref{fig:protLogin}). \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\begin{figure}[!htbp]
+	\centering
+	\caption{Tela de \textit{login}.}
+	\fbox{\includegraphics[scale=0.9]{imagens/prot_login.jpg}}
+	\legend{Fonte: Autoria própria (2026)}
+	\label{fig:protLogin}
+\end{figure}
+
+\FloatBarrier
+
+\newpage
+\subsubsection{Especificação UC 0002: Manter usuário}
+
+\begin{center}
+    \begin{tabular}{ | c | }
+        \hline
+        \textbf{TAMBA}\\
+        \textbf{ESPECIFICAÇÃO FUNCIONAL: UC 0002 - Manter Usuário}\\
+        \hline
+    \end{tabular}
+\end{center}
+
+\textbf{Descrição Resumida do Caso de Uso}
+
+Este caso de uso descreve o cadastro de uma nova conta pelo próprio pescador, a consulta do perfil público de outro usuário, a atualização dos próprios dados e a desativação e reativação de contas pelo administrador. A desativação substitui a exclusão: a conta deixa de acessar o sistema e de aparecer para os outros usuários, mas seus dados são preservados e podem voltar com a reativação.
+
+A especificação completa é apresentada nos Quadros~\ref{tab:uc0002a}, \ref{tab:uc0002b}, \ref{tab:uc0002c} e~\ref{tab:uc0002d}.
+
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0002 - Manter Usuário (parte 1 de 4)}
+\label{tab:uc0002a}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Atores} & \cellcolor{gray!10}Usuário, Administrador. \\ \hline
+
+		\textbf{Pré-Condição} & Para o cadastro, o Usuário não deve estar autenticado; para as demais operações, deve estar autenticado (UC 0001). A desativação e a reativação exigem o papel de administrador. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Fluxo Principal} & \cellcolor{gray!10}\textbf{P01.} Na tela de \textit{login}, o Usuário seleciona ``Não tenho conta''.
+
+		\textbf{P02.} O Sistema exibe os campos nome, apelido, \textit{e-mail} e senha.
+
+		\textbf{P03.} O Usuário preenche os campos e seleciona ``Criar conta''.
+
+		\textbf{P04.} O Sistema valida os dados: nome com ao menos 2 caracteres; apelido de 3 a 30 caracteres, com letras, números, ponto e sublinhado; \textit{e-mail} válido; senha com no mínimo 8 caracteres.
+
+		\textbf{P05.} O Sistema verifica se o \textit{e-mail} e o apelido estão disponíveis, sem diferenciar maiúsculas de minúsculas.
+
+		\textbf{P06.} O Sistema grava a conta, armazenando apenas o \textit{hash} da senha, e inicia a sessão.
+
+		\textbf{P07.} O Sistema exibe a Dex do novo Usuário. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0002 - Manter Usuário (parte 2 de 4)}
+\label{tab:uc0002b}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Fluxo Principal (continuação)} & \cellcolor{gray!10}\textbf{P08.} O caso de uso termina. \\ \hline
+
+		\textbf{Fluxos Alternativos} & \textbf{A01 [P06] - Confirmação de \textit{e-mail} ativa}
+
+		1. O Sistema grava a conta inativa, envia um \textit{link} de confirmação válido por 24 horas e exibe a mensagem MSG014.
+
+		2. O Usuário confirma o \textit{e-mail} conforme o UC 0001, fluxo A03.
+
+		3. O caso de uso termina.
+
+		\textbf{A02 [P01] - Consulta de um usuário}
+
+		1. O Usuário seleciona o nome ou o avatar de outro usuário em um \textit{post}, comentário ou notificação, ou o encontra na busca de pessoas (UC 0008).
+
+		2. O Sistema exibe o perfil público: nome, apelido, data de entrada, seguidores, seguindo, número de capturas e de espécies, maior captura, as capturas visíveis e o botão ``Seguir''.
+
+		3. O caso de uso termina.
+
+		\textbf{A03 [P01] - Atualização dos próprios dados}
+
+		1. O Usuário altera nome, apelido e foto nas Configurações, conforme o UC 0007.
+
+		2. O caso de uso termina.
+
+		\textbf{A04 [A02.2] - Desativação de uma conta}
+
+		1. No perfil público, o Administrador seleciona ``Desativar conta''.
+
+		2. O Sistema exibe a mensagem MSG015.
+
+		3. O Administrador confirma.
+
+		4. O Sistema desativa a conta: a pessoa não consegue mais entrar, suas capturas saem do \textit{feed}, ela sai da busca e das sugestões, e os avisos gerados por ela deixam de aparecer nas notificações dos outros usuários.
+
+		5. O Sistema exibe ``Conta desativada por um administrador'' e a opção ``Reativar conta''.
+
+		6. O caso de uso termina.
+
+		\textbf{A05 [A04.5] - Reativação de uma conta}
+
+		1. O Administrador seleciona ``Reativar conta''.
+
+		2. O Sistema reativa a conta, que volta a acessar o sistema e a aparecer para os outros usuários.
+
+		3. O caso de uso termina. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0002 - Manter Usuário (parte 3 de 4)}
+\label{tab:uc0002c}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Exceções} & \cellcolor{gray!10}\textbf{E01 [P04] - Dados fora do formato}
+
+		1. O navegador indica o campo obrigatório vazio ou fora do formato; nada é enviado ao servidor.
+
+		2. Retorna ao passo [P03].
+
+		\textbf{E02 [P05] - \textit{E-mail} já cadastrado}
+
+		1. O Sistema exibe a mensagem MSG011.
+
+		2. Retorna ao passo [P03].
+
+		\textbf{E03 [P05] - Apelido em uso}
+
+		1. O Sistema exibe a mensagem MSG012.
+
+		2. Retorna ao passo [P03].
+
+		\textbf{E04 [P03] - Excesso de cadastros}
+
+		1. Ultrapassado o limite de cadastros por hora a partir da mesma rede, o Sistema exibe a mensagem MSG013.
+
+		2. O caso de uso termina.
+
+		\textbf{E05 [A02.1] - Usuário não encontrado}
+
+		1. A conta não existe ou está desativada; o Sistema exibe a mensagem MSG016 e o \textit{link} ``Buscar pessoas''.
+
+		2. O caso de uso termina. \\ \hline
+
+		\textbf{Pós-Condição} & Conta cadastrada, consultada, desativada ou reativada no sistema. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Produtos Gerados} & \cellcolor{gray!10}Conta de usuário. \\ \hline
+
+		\textbf{Requisitos} & REQ-05, REQ-06, REQ-07, REQ-08. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Regras de Negócio} & \cellcolor{gray!10}RGN-01 -- \texttt{auth.\allowbreak{}service}: \texttt{signupSchema}, \texttt{signup}.
+
+		RGN-02 -- \texttt{auth.\allowbreak{}service}: \texttt{signupSchema}, \texttt{signup}.
+
+		RGN-03 -- \texttt{auth.\allowbreak{}service.\allowbreak{}signupSchema}.
+
+		RGN-12 -- \texttt{user.\allowbreak{}service.\allowbreak{}getPublicProfile} (conta desativada é tratada como inexistente).
+
+		RGN-19 -- \texttt{user.\allowbreak{}service.\allowbreak{}setUserActive} (o próprio perfil nem exibe o controle). \\ \hline
+
+		\textbf{Casos de Uso Incluídos} & Não se aplica. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Casos de Uso Estendidos} & \cellcolor{gray!10}Não se aplica. \\ \hline
+
+		\textbf{Listagem de Mensagens} & MSG011: Já existe uma conta com esse \textit{e-mail}.
+
+		MSG012: Esse apelido já está em uso. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0002 - Manter Usuário (parte 4 de 4)}
+\label{tab:uc0002d}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\textbf{Listagem de Mensagens (continuação)} & MSG013: Muitos cadastros feitos desta rede. Tente de novo mais tarde.
+
+		MSG014: Conta criada! Enviamos um \textit{link} de confirmação para \{\textit{e-mail}\}. Abra o \textit{link} para ativar a conta --- ele vale por 24 horas.
+
+		MSG015: Desativar a conta de @\{apelido\}? Ela some do app e não consegue mais entrar.
+
+		MSG016: Usuário não encontrado. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Interfaces} & \cellcolor{gray!10}Interface001: Cadastro (Figura~\ref{fig:protCadastro}).
+
+		Interface002: Perfil público com o controle de conta do administrador (Figura~\ref{fig:protPerfilPublico}). \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\begin{figure}[!htbp]
+	\centering
+	\begin{minipage}[t]{0.48\textwidth}
+		\centering
+		\caption{Tela de cadastro.}
+		\fbox{\includegraphics[scale=0.9]{imagens/prot_cadastro.jpg}}
+		\legend{Fonte: Autoria própria (2026)}
+		\label{fig:protCadastro}
+	\end{minipage}
+	\hfill
+	\begin{minipage}[t]{0.48\textwidth}
+		\centering
+		\caption{Perfil público com o controle de conta do administrador.}
+		\fbox{\includegraphics[scale=0.9]{imagens/prot_perfilPublico.jpg}}
+		\legend{Fonte: Autoria própria (2026)}
+		\label{fig:protPerfilPublico}
+	\end{minipage}
+\end{figure}
+
+\FloatBarrier
+
+\newpage
+\subsubsection{Especificação UC 0003: Consultar Dex}
+
+\begin{center}
+    \begin{tabular}{ | c | }
+        \hline
+        \textbf{TAMBA}\\
+        \textbf{ESPECIFICAÇÃO FUNCIONAL: UC 0003 - Consultar Dex}\\
+        \hline
+    \end{tabular}
+\end{center}
+
+\textbf{Descrição Resumida do Caso de Uso}
+
+Este caso de uso descreve a consulta da Dex, o catálogo de espécies visto a partir das capturas do próprio usuário: o progresso da coleção, a grade de espécies com raridade e \textit{status} e a ficha de cada espécie, onde o usuário também marca as suas favoritas. A Dex não é armazenada: o sistema a calcula a cada consulta, a partir das capturas do usuário que não foram ocultadas pela moderação.
+
+A especificação completa é apresentada nos Quadros~\ref{tab:uc0003a}, \ref{tab:uc0003b} e~\ref{tab:uc0003c}.
+
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0003 - Consultar Dex (parte 1 de 3)}
+\label{tab:uc0003a}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Atores} & \cellcolor{gray!10}Usuário. \\ \hline
+
+		\textbf{Pré-Condição} & O Usuário deve estar autenticado no sistema (UC 0001). \\ \hline
+
+		\cellcolor{gray!10}\textbf{Fluxo Principal} & \cellcolor{gray!10}\textbf{P01.} O Usuário seleciona a aba ``Dex'', que também é a tela inicial após o \textit{login}.
+
+		\textbf{P02.} O Sistema calcula quais espécies ativas do catálogo o Usuário já capturou e exibe o progresso ``X/Y espécies capturadas'' com a barra de porcentagem.
+
+		\textbf{P03.} O Sistema exibe a grade de espécies, da mais rara à mais comum e, dentro de cada raridade, por nome. Cada cartão mostra a foto, o nome popular e o selo de raridade; a espécie capturada exibe o recorde de peso do Usuário, e a não capturada aparece com a foto escurecida, o cadeado e ``Não capturado''. As favoritas exibem uma estrela.
+
+		\textbf{P04.} O Usuário seleciona uma espécie. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0003 - Consultar Dex (parte 2 de 3)}
+\label{tab:uc0003b}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Fluxo Principal (continuação)} & \cellcolor{gray!10}\textbf{P05.} O Sistema exibe a ficha: foto com o crédito do autor, nome popular e científico, raridade, habitat, iscas recomendadas, faixa plausível de peso e comprimento e curiosidades. Se a espécie já foi capturada, exibe o recorde pessoal: maior peso, maior comprimento, total de capturas e data da última captura; caso contrário, exibe a mensagem MSG017.
+
+		\textbf{P06.} O Usuário fecha a ficha.
+
+		\textbf{P07.} O caso de uso termina. \\ \hline
+
+		\textbf{Fluxos Alternativos} & \textbf{A01 [P03] - Ordem alfabética}
+
+		1. O Usuário seleciona ``A--Z''.
+
+		2. O Sistema reordena a grade pelo nome da espécie.
+
+		3. O caso de uso continua a execução no passo [P04].
+
+		\textbf{A02 [P05] - Marcar ou desmarcar favorita}
+
+		1. O Usuário seleciona ``Marcar como favorita'' ou, se já for favorita, ``Favorita''.
+
+		2. O Sistema grava o novo estado e atualiza o botão na ficha e a estrela no cartão da grade.
+
+		3. O caso de uso continua a execução no passo [P05].
+
+		\textbf{A03 [P05] - Espécie retirada do catálogo}
+
+		1. Se a espécie foi desativada depois de capturada pelo Usuário, o Sistema exibe o selo ``Arquivada'' e a mensagem MSG018; ela continua na grade, mas fora da contagem X/Y.
+
+		2. O caso de uso continua a execução no passo [P06]. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Exceções} & \cellcolor{gray!10}\textbf{E01 [A02.2] - Espécie desativada}
+
+		1. A espécie foi desativada enquanto a ficha estava aberta; o Sistema exibe a mensagem MSG019 e mantém o estado anterior.
+
+		2. Retorna ao passo [P05]. \\ \hline
+
+		\textbf{Pós-Condição} & Dex exibida; espécie marcada ou desmarcada como favorita. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Produtos Gerados} & \cellcolor{gray!10}Não se aplica. \\ \hline
+
+		\textbf{Requisitos} & REQ-09, REQ-10, REQ-11, REQ-12, REQ-13, REQ-14. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Regras de Negócio} & \cellcolor{gray!10}RGN-10 -- \texttt{dex.\allowbreak{}service.\allowbreak{}getDex}; \texttt{species.\allowbreak{}model.\allowbreak{}findDexForUser}.
+
+		RGN-11 -- \texttt{species.\allowbreak{}service}: \texttt{createSpecies}, \texttt{updateSpecies} (a raridade exibida é a do catálogo). \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0003 - Consultar Dex (parte 3 de 3)}
+\label{tab:uc0003c}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Regras de Negócio (continuação)} & \cellcolor{gray!10}RGN-17 -- \texttt{dex.\allowbreak{}service.\allowbreak{}getDex} (espécie desativada fica fora do X/Y). \\ \hline
+
+		\textbf{Casos de Uso Incluídos} & Não se aplica. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Casos de Uso Estendidos} & \cellcolor{gray!10}Não se aplica. \\ \hline
+
+		\textbf{Listagem de Mensagens} & MSG017: Você ainda não registrou nenhum \{espécie\}.
+
+		MSG018: Esta espécie saiu do catálogo. Suas capturas continuam aqui, mas ela não entra mais na contagem da Dex.
+
+		MSG019: Espécie não encontrada. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Interfaces} & \cellcolor{gray!10}Interface001: Dex (Figuras~\ref{fig:protDex} e~\ref{fig:protDexDesktop}).
+
+		Interface002: Ficha da espécie (Figura~\ref{fig:protFichaEspecie}). \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\begin{figure}[!htbp]
+	\centering
+	\begin{minipage}[t]{0.48\textwidth}
+		\centering
+		\caption{Dex, no celular.}
+		\fbox{\includegraphics[scale=0.8]{imagens/prot_dex.jpg}}
+		\legend{Fonte: Autoria própria (2026)}
+		\label{fig:protDex}
+	\end{minipage}
+	\hfill
+	\begin{minipage}[t]{0.48\textwidth}
+		\centering
+		\caption{Ficha da espécie.}
+		\fbox{\includegraphics[scale=0.9]{imagens/prot_fichaEspecie.jpg}}
+		\legend{Fonte: Autoria própria (2026)}
+		\label{fig:protFichaEspecie}
+	\end{minipage}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\caption{Dex, na largura de um computador.}
+	\fbox{\includegraphics[scale=0.93]{imagens/prot_dexDesktop.jpg}}
+	\legend{Fonte: Autoria própria (2026)}
+	\label{fig:protDexDesktop}
+\end{figure}
+
+\FloatBarrier
+
+\newpage
+\subsubsection{Especificação UC 0004: Registrar Captura}
+
+\begin{center}
+    \begin{tabular}{ | c | }
+        \hline
+        \textbf{TAMBA}\\
+        \textbf{ESPECIFICAÇÃO FUNCIONAL: UC 0004 - Registrar Captura}\\
+        \hline
+    \end{tabular}
+\end{center}
+
+\textbf{Descrição Resumida do Caso de Uso}
+
+Este caso de uso descreve o registro de uma captura pelo pescador: espécie, peso, comprimento, local, data, fotos e observações. Antes de gravar, o sistema confere os dados obrigatórios e compara peso e comprimento com a faixa plausível da espécie; um valor fora da faixa só é aceito com a confirmação do usuário e deixa a captura sinalizada para revisão. Gravada, a captura desbloqueia a espécie na Dex do usuário e passa a compor as estatísticas do perfil. O caso de uso cobre também a edição e a exclusão de uma captura pelo próprio autor.
+
+A especificação completa é apresentada nos Quadros~\ref{tab:uc0004a}, \ref{tab:uc0004b}, \ref{tab:uc0004c}, \ref{tab:uc0004d}, \ref{tab:uc0004e}, \ref{tab:uc0004f} e~\ref{tab:uc0004g}.
+
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0004 - Registrar Captura (parte 1 de 7)}
+\label{tab:uc0004a}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Atores} & \cellcolor{gray!10}Usuário (Pescador); Geolocalização / Sistema de mapa (externo). \\ \hline
+
+		\textbf{Pré-Condição} & O Usuário deve estar autenticado no sistema (UC 0001). \\ \hline
+
+		\cellcolor{gray!10}\textbf{Fluxo Principal} & \cellcolor{gray!10}\textbf{P01.} O Usuário seleciona a aba ``Registrar'' na barra de navegação.
+
+		\textbf{P02.} O Sistema exibe o formulário de registro, com o catálogo de espécies ativas, a lista de pesqueiros ativos e a data de hoje já preenchida.
+
+		\textbf{P03.} O Usuário digita parte do nome popular ou científico e seleciona a espécie na lista; o Sistema exibe o nome científico e a faixa esperada de peso e comprimento.
+
+		\textbf{P04.} O Usuário informa o peso e o comprimento, na unidade escolhida nas Configurações (kg e cm, ou lb e pol).
+
+		\textbf{P05.} O Usuário busca e seleciona o pesqueiro na lista; o Sistema exibe a região (cidade e UF) do pesqueiro. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0004 - Registrar Captura (parte 2 de 7)}
+\label{tab:uc0004b}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Fluxo Principal (continuação)} & \cellcolor{gray!10}\textbf{P06.} O Usuário confirma ou altera a data da captura.
+
+		\textbf{P07.} O Usuário adiciona de uma a dez fotos, pela câmera ou pela galeria. Para cada foto, o Sistema comprime a imagem no aparelho, envia-a ao servidor e exibe a miniatura com o progresso do envio; a primeira da lista é a capa, e o Usuário pode remover fotos ou escolher outra como capa.
+
+		\textbf{P08.} Opcionalmente, o Usuário escreve observações (clima, isca, equipamento).
+
+		\textbf{P09.} O Usuário seleciona ``Salvar captura''.
+
+		\textbf{P10.} O Sistema verifica os campos obrigatórios: espécie do catálogo, peso e comprimento maiores que zero, data não futura e ao menos uma foto, todas já enviadas.
+
+		\textbf{P11.} O Sistema verifica se a espécie e o pesqueiro escolhidos continuam ativos.
+
+		\textbf{P12.} O Sistema executa o caso de uso incluído ``Validar faixa plausível'': peso e comprimento estão dentro da faixa da espécie.
+
+		\textbf{P13.} O Sistema grava a captura e as fotos numa única transação.
+
+		\textbf{P14.} O Sistema exibe o Perfil do Usuário com a nova captura no histórico; a espécie passa a constar como capturada na Dex e as estatísticas do perfil já a incluem.
+
+		\textbf{P15.} O caso de uso termina. \\ \hline
+
+		\textbf{Fluxos Alternativos} & \textbf{A01 [P05] - Local fora da lista de pesqueiros}
+
+		1. O Usuário digita o nome de um local que não está na lista, sem selecionar uma opção.
+
+		2. O Sistema exibe a mensagem MSG020 e o campo ``Cidade / região''.
+
+		3. Opcionalmente, o Usuário informa a cidade e a UF.
+
+		4. O caso de uso continua a execução no passo [P06]. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0004 - Registrar Captura (parte 3 de 7)}
+\label{tab:uc0004c}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\textbf{Fluxos Alternativos (continuação)} & \textbf{A02 [P05] - Coordenada pela localização do aparelho}
+
+		1. O Usuário seleciona ``Usar minha localização atual (opcional)''.
+
+		2. O Sistema solicita a coordenada ao serviço de Geolocalização do aparelho.
+
+		3. O Sistema exibe a coordenada obtida, com a opção ``remover'', e a mensagem MSG021.
+
+		4. Se nenhum pesqueiro foi escolhido e nenhuma cidade foi informada, ao gravar a captura o Sistema consulta o Sistema de mapa externo com a coordenada arredondada a cerca de 1 km e registra a cidade e a UF como região.
+
+		5. O caso de uso continua a execução no passo [P06].
+
+		\textbf{A03 [P12] - Medida fora da faixa plausível}
+
+		1. O Sistema não grava a captura e exibe a mensagem MSG022, indicando qual medida está fora da faixa e qual é a faixa da espécie.
+
+		2. O Usuário seleciona ``Está certo, registrar''.
+
+		3. O Sistema reenvia os mesmos dados com a confirmação do Usuário.
+
+		4. O Sistema marca a captura como sinalizada para revisão.
+
+		5. O caso de uso continua a execução no passo [P13].
+
+		\textbf{A04 [P01] - Edição de uma captura}
+
+		1. No histórico do Perfil, o Usuário seleciona ``Editar'' em uma captura sua.
+
+		2. O Sistema exibe o mesmo formulário, preenchido com os dados e as fotos da captura.
+
+		3. O Usuário altera os campos desejados, inclusive acrescentando, removendo ou reordenando fotos, e seleciona ``Salvar alterações''.
+
+		4. O Sistema executa as verificações dos passos [P10] a [P12] com os valores finais. Se espécie, peso e comprimento não mudaram, a medida já confirmada não é questionada de novo; se a medida corrigida voltar à faixa, a sinalização de revisão é retirada.
+
+		5. O Sistema grava as alterações e o caso de uso continua a execução no passo [P14]. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0004 - Registrar Captura (parte 4 de 7)}
+\label{tab:uc0004d}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\textbf{Fluxos Alternativos (continuação)} & \textbf{A05 [A04.3] - Exclusão de uma captura}
+
+		1. Na tela de edição, o Usuário seleciona ``Excluir captura''.
+
+		2. O Sistema exibe a mensagem MSG023.
+
+		3. O Usuário confirma a exclusão.
+
+		4. O Sistema exclui a captura com as fotos, curtidas, comentários, denúncias e notificações dela.
+
+		5. O Sistema exibe o Perfil; a Dex e as estatísticas já não contam a captura excluída.
+
+		6. O caso de uso termina. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Exceções} & \cellcolor{gray!10}\textbf{E01 [P10] - Campo obrigatório ausente ou inválido}
+
+		1. O Sistema destaca cada campo com problema e exibe abaixo dele a mensagem correspondente (MSG024 a MSG032); nada é enviado ao servidor.
+
+		2. Retorna ao passo [P03].
+
+		\textbf{E02 [P10] - Foto em envio ou com falha}
+
+		1. O Sistema exibe a mensagem MSG033, se algum envio ainda não terminou, ou MSG034, se algum falhou.
+
+		2. Retorna ao passo [P07].
+
+		\textbf{E03 [P07] - Foto recusada no envio}
+
+		1. A miniatura da foto exibe ``Falhou'', com o motivo (MSG035, MSG036 ou MSG037), e a opção ``Tentar de novo''.
+
+		2. O Usuário reenvia a foto ou a remove da lista.
+
+		3. Retorna ao passo [P07].
+
+		\textbf{E04 [P07] - Mais de dez fotos}
+
+		1. O Sistema aceita apenas as fotos que cabem no limite e exibe a mensagem MSG038.
+
+		2. Retorna ao passo [P07].
+
+		\textbf{E05 [P11] - Espécie ou pesqueiro desativado}
+
+		1. O Sistema exibe a mensagem MSG039 (espécie) ou MSG040 (pesqueiro); nada é gravado.
+
+		2. Retorna ao passo [P03] ou [P05].
+
+		\textbf{E06 [A02.2] - Localização indisponível}
+
+		1. O Sistema exibe a mensagem MSG041 ou MSG042.
+
+		2. A captura segue sem coordenada; retorna ao passo [P05]. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0004 - Registrar Captura (parte 5 de 7)}
+\label{tab:uc0004e}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Exceções (continuação)} & \cellcolor{gray!10}\textbf{E07 [A02.4] - Sistema de mapa indisponível}
+
+		1. O Sistema grava a captura sem região, sem exibir mensagem ao Usuário; a captura aparece como ``Local não informado''.
+
+		2. O caso de uso continua a execução no passo [P14].
+
+		\textbf{E08 [A03.2] - Usuário opta por corrigir a medida}
+
+		1. O Usuário seleciona ``Corrigir''.
+
+		2. O Sistema fecha a confirmação; nada é gravado e os dados preenchidos são mantidos.
+
+		3. Retorna ao passo [P04].
+
+		\textbf{E09 [A04.1] - Captura de outro usuário}
+
+		1. O Sistema exibe a mensagem MSG043 e não permite salvar.
+
+		2. O caso de uso termina.
+
+		\textbf{E10 [A05.3] - Exclusão cancelada}
+
+		1. O Usuário cancela a confirmação; nada é excluído.
+
+		2. Retorna ao passo [A04.3].
+
+		\textbf{E11 [P13] - Falha de comunicação com o servidor}
+
+		1. O Sistema exibe a mensagem MSG044; nada é gravado.
+
+		2. Os dados preenchidos e as fotos já enviadas permanecem no formulário.
+
+		3. Retorna ao passo [P09]. \\ \hline
+
+		\textbf{Pós-Condição} & Captura gravada, alterada ou excluída; a Dex e as estatísticas do perfil refletem a mudança. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Produtos Gerados} & \cellcolor{gray!10}Registro da captura com suas fotos; sinalização para revisão quando a medida foi confirmada fora da faixa. \\ \hline
+
+		\textbf{Requisitos} & REQ-15, REQ-16, REQ-17, REQ-18, REQ-19, REQ-20, REQ-21, REQ-22, REQ-23, REQ-24, REQ-25. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Regras de Negócio} & \cellcolor{gray!10}RGN-07 -- \texttt{catch.\allowbreak{}service}: \texttt{createSchema}, \texttt{createCatch}, \texttt{updateCatch}.
+
+		RGN-08 -- \texttt{catch.\allowbreak{}service}: \texttt{createSchema}, \texttt{avaliarFaixa}.
+
+		RGN-09 -- \texttt{catch.\allowbreak{}service}: \texttt{updateCatch}, \texttt{deleteCatch}.
+
+		RGN-10 -- \texttt{dex.\allowbreak{}service}; \texttt{species.\allowbreak{}model.\allowbreak{}findDexForUser}.
+
+		RGN-13 -- \texttt{catch.\allowbreak{}service.\allowbreak{}toCatchResponse}; \texttt{lib/\allowbreak{}geocoder.\allowbreak{}js}.
+
+		RGN-17 -- \texttt{catch.\allowbreak{}service.\allowbreak{}especieParaCaptura}.
+
+		RGN-18 -- \texttt{catch.\allowbreak{}service.\allowbreak{}regiaoDoPesqueiro}. \\ \hline
+
+		\textbf{Casos de Uso Incluídos} & Validar faixa plausível (peso e comprimento). \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0004 - Registrar Captura (parte 6 de 7)}
+\label{tab:uc0004f}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Casos de Uso Estendidos} & \cellcolor{gray!10}Não se aplica. \\ \hline
+
+		\textbf{Listagem de Mensagens} & MSG020: Fora da lista: ``\{nome do local\}'' fica como o nome do local.
+
+		MSG021: Só você vê a coordenada exata; os outros veem só a região, a menos que você ative ``compartilhar localização exata'' nas Configurações.
+
+		MSG022: Confere essa medida? O \{peso | comprimento\} informado, \{valor\}, está fora da faixa plausível para \{espécie\} (\{faixa\}). Se o valor estiver certo, a captura é registrada normalmente e fica sinalizada para revisão. Se foi erro de digitação, corrija antes de salvar. [Corrigir] [Está certo, registrar]
+
+		MSG023: Excluir esta captura? Ela some do \textit{feed}, da Dex e das estatísticas, e não dá para desfazer.
+
+		MSG024: Escolha a espécie.
+
+		MSG025: Espécie não encontrada no catálogo.
+
+		MSG026: Informe o peso.
+
+		MSG027: O peso precisa ser maior que zero.
+
+		MSG028: Informe o comprimento.
+
+		MSG029: O comprimento precisa ser maior que zero.
+
+		MSG030: Informe a data.
+
+		MSG031: A data não pode estar no futuro.
+
+		MSG032: Adicione pelo menos uma foto.
+
+		MSG033: Aguarde o envio das fotos terminar.
+
+		MSG034: Alguma foto não foi enviada: tente de novo ou remova.
+
+		MSG035: Não foi possível ler essa imagem. Use uma foto JPEG, PNG ou WebP.
+
+		MSG036: Você enviou muitas fotos na última hora. Tente de novo mais tarde.
+
+		MSG037: Sem conexão com o servidor.
+
+		MSG038: Cada captura aceita até 10 fotos; \{n\} ficaram de fora.
+
+		MSG039: Essa espécie foi desativada do catálogo.
+
+		MSG040: Esse pesqueiro foi desativado: escolha outro ou digite o local.
+
+		MSG041: Não foi possível obter a localização (permissão negada?) \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0004 - Registrar Captura (parte 7 de 7)}
+\label{tab:uc0004g}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\textbf{Listagem de Mensagens (continuação)} & MSG042: Este navegador não informa a localização.
+
+		MSG043: Captura não encontrada. Só quem registrou pode editar.
+
+		MSG044: Mensagem de falha de conexão do navegador, ou ``Erro interno do servidor''. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Interfaces} & \cellcolor{gray!10}Interface001: Registrar captura (Figuras~\ref{fig:protRegistrarCaptura} e~\ref{fig:protRegistrarCapturaDesktop}).
+
+		Interface002: Confirmação de medida fora da faixa (Figura~\ref{fig:protConfirmacaoMedida}).
+
+		Interface003: Perfil -- histórico de capturas (Figura~\ref{fig:protPerfil}, no UC 0007). \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\begin{figure}[!htbp]
+	\centering
+	\begin{minipage}[t]{0.48\textwidth}
+		\centering
+		\caption{Registrar captura, no celular.}
+		\fbox{\includegraphics[scale=0.8]{imagens/prot_registrarCaptura.jpg}}
+		\legend{Fonte: Autoria própria (2026)}
+		\label{fig:protRegistrarCaptura}
+	\end{minipage}
+	\hfill
+	\begin{minipage}[t]{0.48\textwidth}
+		\centering
+		\caption{Confirmação de medida fora da faixa.}
+		\fbox{\includegraphics[scale=0.9]{imagens/prot_confirmacaoMedida.jpg}}
+		\legend{Fonte: Autoria própria (2026)}
+		\label{fig:protConfirmacaoMedida}
+	\end{minipage}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\caption{Registrar captura, na largura de um computador.}
+	\fbox{\includegraphics[scale=0.93]{imagens/prot_registrarCapturaDesktop.jpg}}
+	\legend{Fonte: Autoria própria (2026)}
+	\label{fig:protRegistrarCapturaDesktop}
+\end{figure}
+
+\FloatBarrier
+
+\newpage
+\subsubsection{Especificação UC 0005: Visualizar \textit{feed}}
+
+\begin{center}
+    \begin{tabular}{ | c | }
+        \hline
+        \textbf{TAMBA}\\
+        \textbf{ESPECIFICAÇÃO FUNCIONAL: UC 0005 - Visualizar \textit{Feed}}\\
+        \hline
+    \end{tabular}
+\end{center}
+
+\textbf{Descrição Resumida do Caso de Uso}
+
+Este caso de uso descreve a visualização do \textit{feed}, em que cada captura é um \textit{post} com fotos. Por padrão o \textit{feed} mostra as capturas de quem o usuário segue; a aba Descobrir mostra as de todos. A ordem é a escolhida pelo usuário nas Configurações, por engajamento ou cronológica, e a lista é carregada aos poucos, conforme o usuário rola a tela. A partir de um \textit{post}, o usuário abre o detalhe da captura ou o perfil do autor.
+
+A especificação completa é apresentada nos Quadros~\ref{tab:uc0005a}, \ref{tab:uc0005b} e~\ref{tab:uc0005c}.
+
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0005 - Visualizar \textit{Feed} (parte 1 de 3)}
+\label{tab:uc0005a}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Atores} & \cellcolor{gray!10}Usuário. \\ \hline
+
+		\textbf{Pré-Condição} & O Usuário deve estar autenticado no sistema (UC 0001). \\ \hline
+
+		\cellcolor{gray!10}\textbf{Fluxo Principal} & \cellcolor{gray!10}\textbf{P01.} O Usuário seleciona a aba ``\textit{Feed}''.
+
+		\textbf{P02.} O Sistema carrega, desde o início, a primeira página das capturas de quem o Usuário segue, apenas de autores ativos e não ocultas pela moderação, na ordem escolhida nas Configurações: por engajamento (curtidas e comentários), que é o padrão, ou mais recentes primeiro.
+
+		\textbf{P03.} O Sistema exibe cada \textit{post} com o autor (avatar, nome, apelido e botão ``Seguir''), as fotos, com setas e contador quando há mais de uma, a espécie com o selo de raridade, peso e comprimento na unidade do Usuário, local, região e data, e as ações curtir, comentários, compartilhar e denunciar, com o número de curtidas e de comentários.
+
+		\textbf{P04.} O Usuário rola a lista; ao se aproximar do fim, o Sistema carrega a página seguinte e a acrescenta. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0005 - Visualizar \textit{Feed} (parte 2 de 3)}
+\label{tab:uc0005b}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Fluxo Principal (continuação)} & \cellcolor{gray!10}\textbf{P05.} Quando não há mais capturas, o Sistema exibe a mensagem MSG045.
+
+		\textbf{P06.} O caso de uso termina. \\ \hline
+
+		\textbf{Fluxos Alternativos} & \textbf{A01 [P02] - Aba Descobrir}
+
+		1. O Usuário seleciona ``Descobrir''.
+
+		2. O Sistema recarrega a lista com as capturas de todos os usuários, com os mesmos filtros e a mesma ordem.
+
+		3. O caso de uso continua a execução no passo [P03].
+
+		\textbf{A02 [P03] - Detalhe da captura}
+
+		1. O Usuário seleciona o nome da espécie ou o ícone de comentários de um \textit{post}.
+
+		2. O Sistema exibe o detalhe: o \textit{post} completo, as observações, a localização (a coordenada exata apenas se o autor a compartilha), a data de registro e os comentários.
+
+		3. As interações com o \textit{post} seguem o UC 0006; o caso de uso termina.
+
+		\textbf{A03 [P03] - Perfil do autor}
+
+		1. O Usuário seleciona o avatar ou o nome do autor.
+
+		2. O Sistema exibe o perfil público do autor (UC 0002, fluxo A02) ou, se o autor é o próprio Usuário, o seu Perfil.
+
+		3. O caso de uso termina.
+
+		\textbf{A04 [P02] - \textit{Feed} ``Seguindo'' vazio}
+
+		1. O Sistema exibe a mensagem MSG046, ou MSG047 se o Usuário segue alguém que ainda não publicou, e sugestões de perfis para seguir: os mais seguidos que têm ao menos uma captura visível.
+
+		2. O Usuário segue um ou mais perfis (UC 0008) e seleciona ``Pronto, atualizar meu \textit{feed}'', ou seleciona ``Ver todas as capturas em Descobrir'' (fluxo A01).
+
+		3. O Sistema recarrega a lista e o caso de uso continua a execução no passo [P03]. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Exceções} & \cellcolor{gray!10}\textbf{E01 [A04.1] - Sem sugestões disponíveis}
+
+		1. O Sistema exibe a mensagem MSG048.
+
+		2. O caso de uso continua a execução no passo [A04.2]. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0005 - Visualizar \textit{Feed} (parte 3 de 3)}
+\label{tab:uc0005c}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Exceções (continuação)} & \cellcolor{gray!10}\textbf{E02 [A01.2] - Nenhuma captura publicada}
+
+		1. O Sistema exibe a mensagem MSG049.
+
+		2. O caso de uso termina.
+
+		\textbf{E03 [A02.2] - Captura indisponível}
+
+		1. A captura foi excluída, ocultada pela moderação ou pertence a uma conta desativada; o Sistema exibe a mensagem MSG050 e o \textit{link} ``Voltar ao \textit{feed}''.
+
+		2. O caso de uso termina. \\ \hline
+
+		\textbf{Pós-Condição} & \textit{Feed} exibido. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Produtos Gerados} & \cellcolor{gray!10}Não se aplica. \\ \hline
+
+		\textbf{Requisitos} & REQ-26, REQ-27, REQ-28, REQ-30, REQ-31, REQ-32, REQ-36. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Regras de Negócio} & \cellcolor{gray!10}RGN-12 -- \texttt{catch.\allowbreak{}model.\allowbreak{}findFeed}; \texttt{catch.\allowbreak{}service.\allowbreak{}findVisibleCatch}.
+
+		RGN-13 -- \texttt{catch.\allowbreak{}service.\allowbreak{}toCatchResponse}. \\ \hline
+
+		\textbf{Casos de Uso Incluídos} & Não se aplica. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Casos de Uso Estendidos} & \cellcolor{gray!10}Não se aplica. \\ \hline
+
+		\textbf{Listagem de Mensagens} & MSG045: Você chegou ao fim.
+
+		MSG046: Você ainda não segue ninguém. Siga outros pescadores para ver as capturas deles aqui. Algumas sugestões:
+
+		MSG047: Quem você segue ainda não postou nenhuma captura.
+
+		MSG048: Ainda não há sugestões. Veja a aba Descobrir.
+
+		MSG049: Nenhuma captura por aqui ainda.
+
+		MSG050: Captura não encontrada. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Interfaces} & \cellcolor{gray!10}Interface001: \textit{Feed} (Figuras~\ref{fig:protFeed} e~\ref{fig:protFeedDesktop}).
+
+		Interface002: Detalhe da captura (Figura~\ref{fig:protDetalheCaptura}). \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\begin{figure}[!htbp]
+	\centering
+	\begin{minipage}[t]{0.48\textwidth}
+		\centering
+		\caption{\textit{Feed} (Seguindo), no celular.}
+		\fbox{\includegraphics[scale=0.9]{imagens/prot_feed.jpg}}
+		\legend{Fonte: Autoria própria (2026)}
+		\label{fig:protFeed}
+	\end{minipage}
+	\hfill
+	\begin{minipage}[t]{0.48\textwidth}
+		\centering
+		\caption{Detalhe da captura e comentários.}
+		\fbox{\includegraphics[scale=0.9]{imagens/prot_detalheCaptura.jpg}}
+		\legend{Fonte: Autoria própria (2026)}
+		\label{fig:protDetalheCaptura}
+	\end{minipage}
+\end{figure}
+
+\begin{figure}[!htbp]
+	\centering
+	\caption{\textit{Feed}, na largura de um computador.}
+	\fbox{\includegraphics[scale=0.93]{imagens/prot_feedDesktop.jpg}}
+	\legend{Fonte: Autoria própria (2026)}
+	\label{fig:protFeedDesktop}
+\end{figure}
+
+\FloatBarrier
+
+\newpage
+\subsubsection{Especificação UC 0006: Interagir com \textit{post}}
+
+\begin{center}
+    \begin{tabular}{ | c | }
+        \hline
+        \textbf{TAMBA}\\
+        \textbf{ESPECIFICAÇÃO FUNCIONAL: UC 0006 - Interagir com \textit{Post}}\\
+        \hline
+    \end{tabular}
+\end{center}
+
+\textbf{Descrição Resumida do Caso de Uso}
+
+Este caso de uso descreve as interações de um usuário com a captura de outro: curtir e descurtir, comentar e apagar o próprio comentário, compartilhar o \textit{link} da captura e denunciar um \textit{post} impróprio. Curtidas e comentários geram notificações para o autor, e denúncias de vários usuários levam a captura à moderação.
+
+A especificação completa é apresentada nos Quadros~\ref{tab:uc0006a}, \ref{tab:uc0006b}, \ref{tab:uc0006c} e~\ref{tab:uc0006d}.
+
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0006 - Interagir com \textit{Post} (parte 1 de 4)}
+\label{tab:uc0006a}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Atores} & \cellcolor{gray!10}Usuário. \\ \hline
+
+		\textbf{Pré-Condição} & O Usuário deve estar autenticado no sistema (UC 0001) e a captura deve estar visível para ele. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Fluxo Principal} & \cellcolor{gray!10}\textbf{P01.} O Usuário seleciona o ícone de curtir em um \textit{post}.
+
+		\textbf{P02.} O Sistema registra a curtida, uma única por Usuário e captura, atualiza o ícone e o contador e notifica o autor (UC 0009), exceto quando o autor é o próprio Usuário.
+
+		\textbf{P03.} O Usuário seleciona o ícone de comentários; o Sistema exibe o detalhe da captura com a lista de comentários.
+
+		\textbf{P04.} O Usuário escreve o comentário, com até 1.000 caracteres, e seleciona ``Comentar''.
+
+		\textbf{P05.} O Sistema grava o comentário, acrescenta-o à lista, atualiza o contador e notifica o autor da captura, exceto quando é o próprio Usuário.
+
+		\textbf{P06.} O caso de uso termina. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0006 - Interagir com \textit{Post} (parte 2 de 4)}
+\label{tab:uc0006b}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\textbf{Fluxos Alternativos} & \textbf{A01 [P01] - Descurtir}
+
+		1. O \textit{post} já está curtido pelo Usuário.
+
+		2. O Sistema remove a curtida e atualiza o ícone e o contador; curtir de novo não gera uma segunda notificação.
+
+		3. O caso de uso termina.
+
+		\textbf{A02 [P05] - Apagar o próprio comentário}
+
+		1. O Usuário seleciona ``apagar'' em um comentário seu.
+
+		2. O Sistema exibe a mensagem MSG051.
+
+		3. O Usuário confirma.
+
+		4. O Sistema remove o comentário e atualiza o contador.
+
+		5. O caso de uso termina.
+
+		\textbf{A03 [P01] - Compartilhar}
+
+		1. O Usuário seleciona o ícone de compartilhar.
+
+		2. No celular, o Sistema abre a janela de compartilhamento do aparelho (\textit{WhatsApp}, \textit{Instagram} etc.) com o \textit{link} do detalhe da captura; no computador, copia o \textit{link} e exibe a mensagem MSG052.
+
+		3. Quem abre o \textit{link} vê o detalhe da captura; sem sessão, passa antes pelo \textit{login} (UC 0001) e volta a ele.
+
+		4. O caso de uso termina.
+
+		\textbf{A04 [P01] - Denunciar}
+
+		1. O Usuário seleciona o ícone de denunciar, disponível apenas nas capturas de outros usuários.
+
+		2. O Sistema exibe os motivos: ``A foto não é dessa pessoa ou não é dessa pescaria'', ``Peso ou tamanho impossível para o peixe'', ``Conteúdo impróprio ou ofensivo'' e ``Outro motivo'', com campo de texto.
+
+		3. O Usuário escolhe o motivo e seleciona ``Denunciar''.
+
+		4. O Sistema registra a denúncia; ao atingir três denúncias pendentes de usuários distintos, a captura é ocultada automaticamente até a análise de um administrador (UC 0011).
+
+		5. O Sistema exibe a mensagem MSG053.
+
+		6. O caso de uso termina. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0006 - Interagir com \textit{Post} (parte 3 de 4)}
+\label{tab:uc0006c}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Exceções} & \cellcolor{gray!10}\textbf{E01 [P04] - Comentário vazio}
+
+		1. O botão ``Comentar'' permanece desabilitado enquanto o texto está vazio.
+
+		2. Retorna ao passo [P04].
+
+		\textbf{E02 [P02] - Captura indisponível}
+
+		1. A captura foi excluída ou ocultada entretanto; o Sistema exibe a mensagem MSG050.
+
+		2. O caso de uso termina.
+
+		\textbf{E03 [A03.2] - Falha ao copiar o \textit{link}}
+
+		1. O Sistema exibe a mensagem MSG054, com o endereço para cópia manual.
+
+		2. O caso de uso termina.
+
+		\textbf{E04 [A04.3] - Motivo não informado}
+
+		1. Em ``Outro motivo'' com menos de três caracteres, o Sistema exibe a mensagem MSG055.
+
+		2. Retorna ao passo [A04.2].
+
+		\textbf{E05 [A04.4] - Denúncia repetida}
+
+		1. O Sistema exibe a mensagem MSG056; cada Usuário denuncia uma captura uma única vez.
+
+		2. O caso de uso termina. \\ \hline
+
+		\textbf{Pós-Condição} & Curtida, comentário ou denúncia registrados ou removidos; \textit{link} da captura compartilhado. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Produtos Gerados} & \cellcolor{gray!10}Curtida, comentário, denúncia e as notificações correspondentes. \\ \hline
+
+		\textbf{Requisitos} & REQ-29, REQ-33, REQ-34. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Regras de Negócio} & \cellcolor{gray!10}RGN-12 -- \texttt{catch.\allowbreak{}service.\allowbreak{}findVisibleCatch}.
+
+		RGN-14 -- \texttt{report.\allowbreak{}service.\allowbreak{}reportCatch}.
+
+		RGN-15 -- chave primária de \texttt{likes}; \texttt{social.\allowbreak{}service.\allowbreak{}likeCatch}. \\ \hline
+
+		\textbf{Casos de Uso Incluídos} & Não se aplica. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Casos de Uso Estendidos} & \cellcolor{gray!10}UC 0011 -- Moderar conteúdo, pela relação de extensão do diagrama: a denúncia (fluxo A04) encaminha a captura à moderação. \\ \hline
+
+		\textbf{Listagem de Mensagens} & MSG050: Captura não encontrada.
+
+		MSG051: Apagar este comentário?
+
+		MSG052: \textit{Link} copiado! \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0006 - Interagir com \textit{Post} (parte 4 de 4)}
+\label{tab:uc0006d}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\textbf{Listagem de Mensagens (continuação)} & MSG053: Denúncia enviada. Obrigado por avisar --- a moderação vai analisar.
+
+		MSG054: Copie o \textit{link}: \{endereço\}
+
+		MSG055: Conte o motivo da denúncia.
+
+		MSG056: Você já denunciou essa captura. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Interfaces} & \cellcolor{gray!10}Interface001: \textit{Feed} (Figura~\ref{fig:protFeed}, no UC 0005).
+
+		Interface002: Detalhe da captura (Figura~\ref{fig:protDetalheCaptura}, no UC 0005).
+
+		Interface003: Denunciar captura (Figura~\ref{fig:protDenunciarCaptura}). \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\begin{figure}[!htbp]
+	\centering
+	\caption{Denunciar captura.}
+	\fbox{\includegraphics[scale=0.9]{imagens/prot_denunciarCaptura.jpg}}
+	\legend{Fonte: Autoria própria (2026)}
+	\label{fig:protDenunciarCaptura}
+\end{figure}
+
+\FloatBarrier
+
+\newpage
+\subsubsection{Especificação UC 0007: Manter perfil}
+
+\begin{center}
+    \begin{tabular}{ | c | }
+        \hline
+        \textbf{TAMBA}\\
+        \textbf{ESPECIFICAÇÃO FUNCIONAL: UC 0007 - Manter Perfil}\\
+        \hline
+    \end{tabular}
+\end{center}
+
+\textbf{Descrição Resumida do Caso de Uso}
+
+Este caso de uso descreve o Perfil do usuário, com seus números e o histórico de capturas, e as Configurações, em que ele altera nome, apelido e foto e define as preferências de unidade de medida, ordem do \textit{feed}, privacidade da localização e notificações. Todas as configurações são salvas de uma vez, e cada usuário só altera os próprios dados.
+
+A especificação completa é apresentada nos Quadros~\ref{tab:uc0007a}, \ref{tab:uc0007b} e~\ref{tab:uc0007c}.
+
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0007 - Manter Perfil (parte 1 de 3)}
+\label{tab:uc0007a}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Atores} & \cellcolor{gray!10}Usuário. \\ \hline
+
+		\textbf{Pré-Condição} & O Usuário deve estar autenticado no sistema (UC 0001). \\ \hline
+
+		\cellcolor{gray!10}\textbf{Fluxo Principal} & \cellcolor{gray!10}\textbf{P01.} O Usuário seleciona a sua foto ou o seu apelido no topo da tela.
+
+		\textbf{P02.} O Sistema exibe o Perfil: avatar, nome, apelido, \textit{e-mail} e data de entrada; os números de capturas, espécies na Dex (X/Y), maior captura, com a espécie, e peso acumulado, sem contar as capturas ocultas pela moderação; e o histórico de capturas, com espécie e foto, data, peso, comprimento, local, os selos ``em análise'' e ``fora da faixa'' e o botão ``Editar'' (UC 0004, fluxo A04).
+
+		\textbf{P03.} Opcionalmente, o Usuário ordena o histórico por data ou por peso, selecionando o cabeçalho da coluna; selecioná-lo de novo inverte a ordem.
+
+		\textbf{P04.} O Usuário seleciona ``Configurações''. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0007 - Manter Perfil (parte 2 de 3)}
+\label{tab:uc0007b}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Fluxo Principal (continuação)} & \cellcolor{gray!10}\textbf{P05.} O Sistema exibe o formulário com as seções Perfil (foto, nome e apelido), Unidades (métrico ou imperial), \textit{Feed} (mais curtidas e comentários primeiro, ou mais recentes primeiro), Privacidade (compartilhar a localização exata das capturas) e Notificações (curtidas, comentários e novos seguidores).
+
+		\textbf{P06.} O Usuário altera o que deseja e seleciona ``Salvar alterações''.
+
+		\textbf{P07.} O Sistema valida e grava todas as alterações; a aplicação passa a exibir as medidas na unidade escolhida e o \textit{feed} na ordem escolhida, e exibe a mensagem MSG057.
+
+		\textbf{P08.} O caso de uso termina. \\ \hline
+
+		\textbf{Fluxos Alternativos} & \textbf{A01 [P06] - Trocar a foto do perfil}
+
+		1. O Usuário seleciona ``Trocar foto'' e escolhe uma imagem.
+
+		2. O Sistema reduz a imagem no aparelho, removendo os metadados, envia-a ao servidor e exibe a nova foto.
+
+		3. A foto passa a ser o avatar quando o Usuário salva; ``remover foto'' volta ao avatar com a inicial do nome.
+
+		4. O caso de uso continua a execução no passo [P06].
+
+		\textbf{A02 [P02] - Capturas em análise}
+
+		1. Se há capturas ocultadas pela moderação, o Sistema exibe a mensagem MSG058 e o selo ``em análise'' nessas linhas do histórico.
+
+		2. O caso de uso continua a execução no passo [P03].
+
+		\textbf{A03 [P02] - Nenhuma captura registrada}
+
+		1. O Sistema exibe a mensagem MSG059 no lugar do histórico.
+
+		2. O caso de uso continua a execução no passo [P04]. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Exceções} & \cellcolor{gray!10}\textbf{E01 [P06] - Dados fora do formato}
+
+		1. O navegador indica o campo obrigatório vazio ou fora do formato (nome com ao menos 2 caracteres; apelido de 3 a 30 caracteres, com letras, números, ponto e sublinhado).
+
+		2. Retorna ao passo [P06]. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0007 - Manter Perfil (parte 3 de 3)}
+\label{tab:uc0007c}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Exceções (continuação)} & \cellcolor{gray!10}\textbf{E02 [P07] - Apelido em uso}
+
+		1. O Sistema exibe a mensagem MSG012; nada é gravado.
+
+		2. Retorna ao passo [P06].
+
+		\textbf{E03 [A01.2] - Falha no envio da foto}
+
+		1. O Sistema exibe a mensagem MSG060 ou o motivo informado pelo servidor.
+
+		2. Retorna ao passo [P06]. \\ \hline
+
+		\textbf{Pós-Condição} & Perfil exibido; dados pessoais e preferências atualizados. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Produtos Gerados} & \cellcolor{gray!10}Não se aplica. \\ \hline
+
+		\textbf{Requisitos} & REQ-35, REQ-37, REQ-38, REQ-39, REQ-40. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Regras de Negócio} & \cellcolor{gray!10}RGN-02 -- \texttt{user.\allowbreak{}service.\allowbreak{}updateMe}.
+
+		RGN-06 -- \texttt{user.\allowbreak{}service.\allowbreak{}updateMe} (o usuário editado é sempre o do \textit{token}).
+
+		RGN-10 -- \texttt{catch.\allowbreak{}model.\allowbreak{}statsForUser} (capturas ocultas fora das estatísticas).
+
+		RGN-13 -- \texttt{user.\allowbreak{}service.\allowbreak{}updateMe} (preferência); \texttt{catch.\allowbreak{}service.\allowbreak{}toCatchResponse}. \\ \hline
+
+		\textbf{Casos de Uso Incluídos} & Não se aplica. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Casos de Uso Estendidos} & \cellcolor{gray!10}Não se aplica. \\ \hline
+
+		\textbf{Listagem de Mensagens} & MSG012: Esse apelido já está em uso.
+
+		MSG057: Alterações salvas.
+
+		MSG058: \{n\} captura(s) está(ão) em análise pela moderação e não entra(m) nas estatísticas nem na Dex até um administrador revisar.
+
+		MSG059: Nenhuma captura registrada ainda. Registre a primeira e ela aparece aqui e na Dex.
+
+		MSG060: Não foi possível enviar a foto. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Interfaces} & \cellcolor{gray!10}Interface001: Perfil (Figura~\ref{fig:protPerfil}).
+
+		Interface002: Configurações (Figura~\ref{fig:protConfiguracoes}). \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\begin{figure}[!htbp]
+	\centering
+	\begin{minipage}[t]{0.48\textwidth}
+		\centering
+		\caption{Perfil do usuário.}
+		\fbox{\includegraphics[scale=0.9]{imagens/prot_perfil.jpg}}
+		\legend{Fonte: Autoria própria (2026)}
+		\label{fig:protPerfil}
+	\end{minipage}
+	\hfill
+	\begin{minipage}[t]{0.48\textwidth}
+		\centering
+		\caption{Configurações.}
+		\fbox{\includegraphics[scale=0.8]{imagens/prot_configuracoes.jpg}}
+		\legend{Fonte: Autoria própria (2026)}
+		\label{fig:protConfiguracoes}
+	\end{minipage}
+\end{figure}
+
+\FloatBarrier
+
+\newpage
+\subsubsection{Especificação UC 0008: Seguir usuário}
+
+\begin{center}
+    \begin{tabular}{ | c | }
+        \hline
+        \textbf{TAMBA}\\
+        \textbf{ESPECIFICAÇÃO FUNCIONAL: UC 0008 - Seguir Usuário}\\
+        \hline
+    \end{tabular}
+\end{center}
+
+\textbf{Descrição Resumida do Caso de Uso}
+
+Este caso de uso descreve a busca de outros pescadores por nome ou apelido e o ato de segui-los ou deixar de segui-los. As capturas de quem o usuário segue formam o seu \textit{feed} padrão. Seguir é um botão de liga e desliga: tocar de novo apenas confirma o estado atual.
+
+A especificação completa é apresentada nos Quadros~\ref{tab:uc0008a} e~\ref{tab:uc0008b}.
+
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0008 - Seguir Usuário (parte 1 de 2)}
+\label{tab:uc0008a}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Atores} & \cellcolor{gray!10}Usuário. \\ \hline
+
+		\textbf{Pré-Condição} & O Usuário deve estar autenticado no sistema (UC 0001). \\ \hline
+
+		\cellcolor{gray!10}\textbf{Fluxo Principal} & \cellcolor{gray!10}\textbf{P01.} No \textit{Feed}, o Usuário seleciona a aba ``Pessoas''.
+
+		\textbf{P02.} O Sistema exibe o campo de busca e as sugestões para seguir: até seis usuários ainda não seguidos, os mais seguidos entre os que têm ao menos uma captura visível.
+
+		\textbf{P03.} O Usuário digita ao menos duas letras do nome ou do apelido.
+
+		\textbf{P04.} O Sistema busca, enquanto o Usuário digita, entre as contas ativas e exibe um cartão por pessoa: avatar, nome, apelido, seguidores, número de capturas, data da última captura e o botão ``Seguir'' ou ``Seguindo''.
+
+		\textbf{P05.} O Usuário seleciona ``Seguir''.
+
+		\textbf{P06.} O Sistema registra o seguimento, muda o botão para ``Seguindo'', atualiza o número de seguidores e notifica a pessoa seguida (UC 0009); as capturas dela passam a aparecer no \textit{feed} ``Seguindo'' do Usuário.
+
+		\textbf{P07.} O caso de uso termina. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0008 - Seguir Usuário (parte 2 de 2)}
+\label{tab:uc0008b}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\textbf{Fluxos Alternativos} & \textbf{A01 [P05] - Deixar de seguir}
+
+		1. O Usuário seleciona ``Seguindo''.
+
+		2. O Sistema remove o seguimento e muda o botão para ``Seguir''.
+
+		3. O caso de uso termina.
+
+		\textbf{A02 [P01] - Seguir a partir de um \textit{post} ou perfil}
+
+		1. O Usuário seleciona ``Seguir'' no cabeçalho de um \textit{post} do \textit{feed} ou no perfil público de outro usuário.
+
+		2. O caso de uso continua a execução no passo [P06]; no \textit{feed}, o botão de todos os \textit{posts} do mesmo autor é atualizado. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Exceções} & \cellcolor{gray!10}\textbf{E01 [P04] - Ninguém encontrado}
+
+		1. O Sistema exibe a mensagem MSG061.
+
+		2. Retorna ao passo [P03].
+
+		\textbf{E02 [P06] - Conta não disponível}
+
+		1. A pessoa teve a conta desativada entretanto; o Sistema exibe a mensagem MSG016.
+
+		2. O caso de uso termina. \\ \hline
+
+		\textbf{Pós-Condição} & Seguimento registrado ou removido. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Produtos Gerados} & \cellcolor{gray!10}Notificação de novo seguidor. \\ \hline
+
+		\textbf{Requisitos} & REQ-41, REQ-42. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Regras de Negócio} & \cellcolor{gray!10}RGN-12 -- \texttt{user.\allowbreak{}model.\allowbreak{}search} e \texttt{user.\allowbreak{}model.\allowbreak{}suggestions} (só contas ativas).
+
+		RGN-15 -- chave primária de \texttt{follows}; \textit{trigger} da \textit{migration} 007; \texttt{social.\allowbreak{}service.\allowbreak{}follow}. \\ \hline
+
+		\textbf{Casos de Uso Incluídos} & Não se aplica. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Casos de Uso Estendidos} & \cellcolor{gray!10}Não se aplica. \\ \hline
+
+		\textbf{Listagem de Mensagens} & MSG016: Usuário não encontrado.
+
+		MSG061: Ninguém encontrado para ``\{termo\}''. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Interfaces} & \cellcolor{gray!10}Interface001: Busca de pessoas (Figura~\ref{fig:protBuscaPessoas}).
+
+		Interface002: \textit{Feed} (Figura~\ref{fig:protFeed}, no UC 0005). \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\begin{figure}[!htbp]
+	\centering
+	\caption{Busca de pessoas.}
+	\fbox{\includegraphics[scale=0.9]{imagens/prot_buscaPessoas.jpg}}
+	\legend{Fonte: Autoria própria (2026)}
+	\label{fig:protBuscaPessoas}
+\end{figure}
+
+\FloatBarrier
+
+\newpage
+\subsubsection{Especificação UC 0009: Notificar usuário}
+
+\begin{center}
+    \begin{tabular}{ | c | }
+        \hline
+        \textbf{TAMBA}\\
+        \textbf{ESPECIFICAÇÃO FUNCIONAL: UC 0009 - Notificar Usuário}\\
+        \hline
+    \end{tabular}
+\end{center}
+
+\textbf{Descrição Resumida do Caso de Uso}
+
+Este caso de uso descreve os avisos que o usuário recebe quando curtem ou comentam suas capturas ou quando alguém começa a segui-lo, conforme as preferências definidas nas Configurações. O número de avisos não lidos aparece na barra de navegação, e a tela de notificações permite abrir cada aviso e marcá-los como lidos.
+
+A especificação completa é apresentada nos Quadros~\ref{tab:uc0009a}, \ref{tab:uc0009b} e~\ref{tab:uc0009c}.
+
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0009 - Notificar Usuário (parte 1 de 3)}
+\label{tab:uc0009a}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Atores} & \cellcolor{gray!10}Usuário. \\ \hline
+
+		\textbf{Pré-Condição} & O Usuário deve estar autenticado no sistema (UC 0001). \\ \hline
+
+		\cellcolor{gray!10}\textbf{Fluxo Principal} & \cellcolor{gray!10}\textbf{P01.} Quando outro usuário curte ou comenta uma captura do Usuário, ou começa a segui-lo, o Sistema registra um aviso, se o Usuário mantém aquele tipo ativo nas Configurações. Curtida e seguimento geram um aviso por par de usuários; cada comentário gera o seu. Ninguém é avisado das próprias ações.
+
+		\textbf{P02.} O Sistema exibe, sobre o ícone da aba ``Notificações'', o número de avisos não lidos, atualizado a cada minuto, ao trocar de tela e ao voltar para a aplicação.
+
+		\textbf{P03.} O Usuário seleciona a aba ``Notificações''.
+
+		\textbf{P04.} O Sistema lista os avisos, do mais recente ao mais antigo, com rolagem infinita: avatar e nome de quem agiu, o texto (``curtiu sua captura de \{espécie\}'', ``comentou em sua captura de \{espécie\}'' ou ``começou a seguir você'') e há quanto tempo; os não lidos ficam destacados. Avisos gerados por contas desativadas não são exibidos.
+
+		\textbf{P05.} O Usuário seleciona um aviso. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0009 - Notificar Usuário (parte 2 de 3)}
+\label{tab:uc0009b}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Fluxo Principal (continuação)} & \cellcolor{gray!10}\textbf{P06.} O Sistema marca o aviso como lido e abre a captura, nos avisos de curtida e comentário, ou o perfil de quem começou a seguir.
+
+		\textbf{P07.} O caso de uso termina. \\ \hline
+
+		\textbf{Fluxos Alternativos} & \textbf{A01 [P05] - Marcar um aviso como lido}
+
+		1. O Usuário seleciona o indicador ao lado de um aviso não lido.
+
+		2. O Sistema marca o aviso como lido, sem abri-lo, e atualiza o número de não lidos.
+
+		3. O caso de uso continua a execução no passo [P05].
+
+		\textbf{A02 [P04] - Marcar todos como lidos}
+
+		1. O Usuário seleciona ``Marcar todas como lidas''.
+
+		2. O Sistema marca todos os avisos como lidos e zera o número de não lidos.
+
+		3. O caso de uso termina.
+
+		\textbf{A03 [P01] - Tipo de aviso desligado}
+
+		1. O Usuário desligou aquele tipo de aviso nas Configurações (UC 0007).
+
+		2. O Sistema não registra o aviso.
+
+		3. O caso de uso termina.
+
+		\textbf{A04 [P04] - Captura em análise}
+
+		1. Se a captura do aviso foi ocultada pela moderação, o Sistema acrescenta ``(em análise)'' ao texto.
+
+		2. O caso de uso continua a execução no passo [P05]. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Exceções} & \cellcolor{gray!10}\textbf{E01 [P04] - Nenhum aviso}
+
+		1. O Sistema exibe a mensagem MSG062.
+
+		2. O caso de uso termina. \\ \hline
+
+		\textbf{Pós-Condição} & Avisos registrados, exibidos ou marcados como lidos. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Produtos Gerados} & \cellcolor{gray!10}Notificações do usuário. \\ \hline
+
+		\textbf{Requisitos} & REQ-43. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Regras de Negócio} & \cellcolor{gray!10}RGN-12 -- \texttt{notification.\allowbreak{}model} (avisos de contas desativadas são filtrados na leitura).
+
+		RGN-15 -- \texttt{notification.\allowbreak{}model.\allowbreak{}create} (curtida e seguimento geram um aviso por par). \\ \hline
+
+		\textbf{Casos de Uso Incluídos} & Não se aplica. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Casos de Uso Estendidos} & \cellcolor{gray!10}Não se aplica. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0009 - Notificar Usuário (parte 3 de 3)}
+\label{tab:uc0009c}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\textbf{Listagem de Mensagens} & MSG062: Nada por aqui ainda. Quando alguém curtir ou comentar suas capturas, ou começar a seguir você, aparece aqui. Você escolhe o que quer receber em Configurações. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Interfaces} & \cellcolor{gray!10}Interface001: Notificações (Figura~\ref{fig:protNotificacoes}). \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\begin{figure}[!htbp]
+	\centering
+	\caption{Notificações.}
+	\fbox{\includegraphics[scale=0.9]{imagens/prot_notificacoes.jpg}}
+	\legend{Fonte: Autoria própria (2026)}
+	\label{fig:protNotificacoes}
+\end{figure}
+
+\FloatBarrier
+
+\newpage
+\subsubsection{Especificação UC 0010: Manter espécie}
+
+\begin{center}
+    \begin{tabular}{ | c | }
+        \hline
+        \textbf{TAMBA}\\
+        \textbf{ESPECIFICAÇÃO FUNCIONAL: UC 0010 - Manter Espécie}\\
+        \hline
+    \end{tabular}
+\end{center}
+
+\textbf{Descrição Resumida do Caso de Uso}
+
+Este caso de uso descreve a manutenção do catálogo de espécies pelo administrador, feita na própria Dex: cadastro, consulta, edição, desativação e reativação. A raridade e a faixa plausível de peso e comprimento, que alimenta a validação do registro de captura, são definidas aqui. Uma espécie é retirada do catálogo por desativação, preservando as capturas já registradas.
+
+A especificação completa é apresentada nos Quadros~\ref{tab:uc0010a}, \ref{tab:uc0010b}, \ref{tab:uc0010c} e~\ref{tab:uc0010d}.
+
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0010 - Manter Espécie (parte 1 de 4)}
+\label{tab:uc0010a}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Atores} & \cellcolor{gray!10}Administrador. \\ \hline
+
+		\textbf{Pré-Condição} & O Administrador deve estar autenticado no sistema (UC 0001). \\ \hline
+
+		\cellcolor{gray!10}\textbf{Fluxo Principal} & \cellcolor{gray!10}\textbf{P01.} O Administrador abre a Dex; o Sistema exibe também as espécies desativadas, marcadas como tal, e o botão ``+ Nova espécie''.
+
+		\textbf{P02.} O Administrador seleciona ``+ Nova espécie''.
+
+		\textbf{P03.} O Sistema exibe o formulário: nome, nome científico, foto (com autor, licença, \textit{link} da origem e legenda), raridade, habitat, iscas recomendadas, faixa plausível (peso mínimo e máximo em kg, comprimento mínimo e máximo em cm) e curiosidades.
+
+		\textbf{P04.} O Administrador preenche o formulário e seleciona ``Cadastrar espécie''.
+
+		\textbf{P05.} O Sistema valida os dados: campos obrigatórios, raridade entre comum, incomum, raro e muito raro, valores da faixa maiores que zero, mínimo não maior que o máximo, foto nova enviada pelo próprio formulário e acompanhada de autor e licença, e nome ainda não cadastrado, sem diferenciar maiúsculas nem acentos. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0010 - Manter Espécie (parte 2 de 4)}
+\label{tab:uc0010b}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Fluxo Principal (continuação)} & \cellcolor{gray!10}\textbf{P06.} O Sistema grava a espécie, gera a miniatura da foto para a grade da Dex e atualiza a Dex; a nova espécie passa a fazer parte do total do progresso de todos os usuários.
+
+		\textbf{P07.} O caso de uso termina. \\ \hline
+
+		\textbf{Fluxos Alternativos} & \textbf{A01 [P01] - Consulta e edição de uma espécie}
+
+		1. O Administrador abre a ficha da espécie (UC 0003) e seleciona ``Editar espécie''.
+
+		2. O Sistema exibe o formulário preenchido.
+
+		3. O Administrador altera os dados e seleciona ``Salvar alterações''.
+
+		4. O caso de uso continua a execução no passo [P05].
+
+		\textbf{A02 [A01.1] - Desativação de uma espécie}
+
+		1. Na ficha, o Administrador seleciona ``Desativar''.
+
+		2. O Sistema exibe a mensagem MSG063.
+
+		3. O Administrador confirma.
+
+		4. O Sistema desativa a espécie: ela deixa de ser oferecida em capturas novas e sai da contagem do progresso, mas as capturas existentes e a ficha de quem já a pescou permanecem.
+
+		5. O caso de uso termina.
+
+		\textbf{A03 [A02.4] - Reativação de uma espécie}
+
+		1. Na ficha de uma espécie desativada, o Administrador seleciona ``Reativar''.
+
+		2. O Sistema reativa a espécie, que volta ao catálogo e à contagem.
+
+		3. O caso de uso termina.
+
+		\textbf{A04 [P03] - Administrador com unidade imperial}
+
+		1. O Sistema exibe a mensagem MSG064: o catálogo é sempre editado em quilos e centímetros.
+
+		2. O caso de uso continua a execução no passo [P04]. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Exceções} & \cellcolor{gray!10}\textbf{E01 [P05] - Campo obrigatório vazio}
+
+		1. O navegador indica o campo obrigatório não preenchido (nome, nome científico, raridade, habitat e, com foto, autor e licença).
+
+		2. Retorna ao passo [P04].
+
+		\textbf{E02 [P05] - Nome já cadastrado}
+
+		1. O Sistema exibe a mensagem MSG065.
+
+		2. Retorna ao passo [P04]. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0010 - Manter Espécie (parte 3 de 4)}
+\label{tab:uc0010c}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Exceções (continuação)} & \cellcolor{gray!10}\textbf{E03 [P05] - Faixa inválida}
+
+		1. O Sistema exibe a mensagem MSG066 ou MSG067, se o mínimo é maior que o máximo, ou MSG027 ou MSG029, se um valor não é maior que zero.
+
+		2. Retorna ao passo [P04].
+
+		\textbf{E04 [P03] - Falha no envio da foto}
+
+		1. O Sistema exibe a mensagem MSG060 ou o motivo informado pelo servidor.
+
+		2. Retorna ao passo [P04]. \\ \hline
+
+		\textbf{Pós-Condição} & Espécie cadastrada, atualizada, desativada ou reativada no catálogo. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Produtos Gerados} & \cellcolor{gray!10}Espécie do catálogo, com a miniatura da foto. \\ \hline
+
+		\textbf{Requisitos} & REQ-44. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Regras de Negócio} & \cellcolor{gray!10}RGN-11 -- \texttt{species.\allowbreak{}service}: \texttt{createSpecies}, \texttt{updateSpecies}; lista de campos permitidos de \texttt{species.\allowbreak{}model}.
+
+		RGN-16 -- \texttt{species.\allowbreak{}service}: \texttt{createSpecies}, \texttt{updateSpecies}; \textit{middleware} \texttt{requireAdmin}.
+
+		RGN-17 -- \texttt{species.\allowbreak{}service}: \texttt{setSpeciesActive}, \texttt{deleteSpecies}; chave estrangeira \texttt{fk\_\allowbreak{}catches\_\allowbreak{}species}. \\ \hline
+
+		\textbf{Casos de Uso Incluídos} & Não se aplica. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Casos de Uso Estendidos} & \cellcolor{gray!10}Não se aplica. \\ \hline
+
+		\textbf{Listagem de Mensagens} & MSG027: O peso precisa ser maior que zero.
+
+		MSG029: O comprimento precisa ser maior que zero.
+
+		MSG060: Não foi possível enviar a foto.
+
+		MSG063: Desativar \{espécie\}? Ela sai do catálogo e da contagem da Dex; as capturas antigas ficam.
+
+		MSG064: Seu app está em libras e polegadas, mas o catálogo é editado em quilos e centímetros.
+
+		MSG065: Já existe uma espécie com esse nome.
+
+		MSG066: O peso mínimo não pode ser maior que o máximo.
+
+		MSG067: O comprimento mínimo não pode ser maior que o máximo. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Interfaces} & \cellcolor{gray!10}Interface001: Nova espécie (Figura~\ref{fig:protNovaEspecie}). \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0010 - Manter Espécie (parte 4 de 4)}
+\label{tab:uc0010d}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Interfaces (continuação)} & \cellcolor{gray!10}Interface002: Ficha da espécie (Figura~\ref{fig:protFichaEspecie}, no UC 0003). \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\begin{figure}[!htbp]
+	\centering
+	\caption{Nova espécie (administrador).}
+	\fbox{\includegraphics[scale=0.9]{imagens/prot_novaEspecie.jpg}}
+	\legend{Fonte: Autoria própria (2026)}
+	\label{fig:protNovaEspecie}
+\end{figure}
+
+\FloatBarrier
+
+\newpage
+\subsubsection{Especificação UC 0011: Moderar conteúdo}
+
+\begin{center}
+    \begin{tabular}{ | c | }
+        \hline
+        \textbf{TAMBA}\\
+        \textbf{ESPECIFICAÇÃO FUNCIONAL: UC 0011 - Moderar Conteúdo}\\
+        \hline
+    \end{tabular}
+\end{center}
+
+\textbf{Descrição Resumida do Caso de Uso}
+
+Este caso de uso descreve a moderação das capturas denunciadas. Uma captura com três denúncias pendentes de usuários distintos é ocultada automaticamente; o administrador encontra as capturas denunciadas em uma aba do próprio \textit{feed}, lê os motivos e decide ocultar ou manter visível, encerrando as denúncias pendentes.
+
+A especificação completa é apresentada nos Quadros~\ref{tab:uc0011a} e~\ref{tab:uc0011b}.
+
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0011 - Moderar Conteúdo (parte 1 de 2)}
+\label{tab:uc0011a}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Atores} & \cellcolor{gray!10}Administrador. \\ \hline
+
+		\textbf{Pré-Condição} & O Administrador deve estar autenticado no sistema (UC 0001). \\ \hline
+
+		\cellcolor{gray!10}\textbf{Fluxo Principal} & \cellcolor{gray!10}\textbf{P01.} No \textit{Feed}, o Administrador seleciona a aba ``Denunciadas''.
+
+		\textbf{P02.} O Sistema lista as capturas com denúncia pendente, visíveis ou já ocultas.
+
+		\textbf{P03.} O Administrador seleciona ``Moderar captura'' em um \textit{post}.
+
+		\textbf{P04.} O Sistema exibe o painel de moderação: a situação da captura (visível ou oculta), o número de denúncias pendentes e cada denúncia com o motivo, o apelido de quem denunciou e a data.
+
+		\textbf{P05.} O Administrador decide: em uma captura visível, ``Ocultar captura'' ou ``Denúncias improcedentes (manter visível)''; em uma captura oculta, ``Reexibir captura'' ou ``Manter oculta e encerrar denúncias''.
+
+		\textbf{P06.} O Sistema aplica a decisão, ocultando ou reexibindo a captura, e marca todas as denúncias pendentes como analisadas.
+
+		\textbf{P07.} O Sistema atualiza o painel e o caso de uso termina. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0011 - Moderar Conteúdo (parte 2 de 2)}
+\label{tab:uc0011b}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\textbf{Fluxos Alternativos} & \textbf{A01 [P02] - Ocultação automática}
+
+		1. Uma captura recebe a terceira denúncia pendente de usuários distintos (UC 0006, fluxo A04).
+
+		2. O Sistema oculta a captura: ela sai do \textit{feed}, do perfil público e da Dex e das estatísticas do autor, que continua a vê-la com o selo ``em análise''.
+
+		3. O caso de uso continua a execução no passo [P02].
+
+		\textbf{A02 [P03] - Moderação sem denúncia}
+
+		1. O Administrador seleciona ``Moderar captura'' em qualquer \textit{post}, mesmo sem denúncias.
+
+		2. O caso de uso continua a execução no passo [P04].
+
+		\textbf{A03 [P06] - Novas denúncias após a análise}
+
+		1. Depois de uma decisão, as denúncias antigas não contam mais: são necessárias três novas denúncias pendentes para uma nova ocultação automática.
+
+		2. O caso de uso termina. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Exceções} & \cellcolor{gray!10}\textbf{E01 [P02] - Nenhuma denúncia pendente}
+
+		1. O Sistema exibe a mensagem MSG068.
+
+		2. O caso de uso termina. \\ \hline
+
+		\textbf{Pós-Condição} & Captura ocultada ou reexibida; denúncias pendentes analisadas. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Produtos Gerados} & \cellcolor{gray!10}Decisão de moderação registrada nas denúncias. \\ \hline
+
+		\textbf{Requisitos} & REQ-34. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Regras de Negócio} & \cellcolor{gray!10}RGN-10 -- \texttt{species.\allowbreak{}model.\allowbreak{}findDexForUser} (captura oculta não conta na Dex).
+
+		RGN-12 -- \texttt{catch.\allowbreak{}model.\allowbreak{}findFeed}; \texttt{catch.\allowbreak{}service.\allowbreak{}findVisibleCatch}.
+
+		RGN-14 -- \texttt{report.\allowbreak{}service}: \texttt{reportCatch}, \texttt{reviewCatch}. \\ \hline
+
+		\textbf{Casos de Uso Incluídos} & Não se aplica. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Casos de Uso Estendidos} & \cellcolor{gray!10}UC 0006 -- Interagir com \textit{post}, origem das denúncias, pela relação de extensão do diagrama. \\ \hline
+
+		\textbf{Listagem de Mensagens} & MSG068: Nenhuma denúncia pendente. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Interfaces} & \cellcolor{gray!10}Interface001: Painel de moderação (Figura~\ref{fig:protModeracao}).
+
+		Interface002: Denunciar captura (Figura~\ref{fig:protDenunciarCaptura}, no UC 0006). \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\begin{figure}[!htbp]
+	\centering
+	\caption{Painel de moderação (administrador).}
+	\fbox{\includegraphics[scale=0.9]{imagens/prot_moderacao.jpg}}
+	\legend{Fonte: Autoria própria (2026)}
+	\label{fig:protModeracao}
+\end{figure}
+
+\FloatBarrier
+
+\newpage
+\subsubsection{Especificação UC 0012: Manter pesqueiro}
+
+\begin{center}
+    \begin{tabular}{ | c | }
+        \hline
+        \textbf{TAMBA}\\
+        \textbf{ESPECIFICAÇÃO FUNCIONAL: UC 0012 - Manter Pesqueiro}\\
+        \hline
+    \end{tabular}
+\end{center}
+
+\textbf{Descrição Resumida do Caso de Uso}
+
+Este caso de uso descreve a manutenção da lista de pesqueiros pelo administrador, feita na própria tela de registro de captura: cadastro, edição, desativação e reativação. Cada pesqueiro tem nome e cidade com UF, que vira a região das capturas registradas nele. Como pesqueiros abrem e fecham com frequência, a lista é mantida pelo aplicativo, e um pesqueiro com capturas é retirado por desativação.
+
+A especificação completa é apresentada nos Quadros~\ref{tab:uc0012a}, \ref{tab:uc0012b} e~\ref{tab:uc0012c}.
+
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0012 - Manter Pesqueiro (parte 1 de 3)}
+\label{tab:uc0012a}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Atores} & \cellcolor{gray!10}Administrador. \\ \hline
+
+		\textbf{Pré-Condição} & O Administrador deve estar autenticado no sistema (UC 0001). \\ \hline
+
+		\cellcolor{gray!10}\textbf{Fluxo Principal} & \cellcolor{gray!10}\textbf{P01.} O Administrador abre ``Registrar''; o Sistema exibe, abaixo do campo Pesqueiro, o bloco de administração com ``+ Novo pesqueiro'', e a lista de pesqueiros inclui os desativados, marcados como tal.
+
+		\textbf{P02.} O Administrador seleciona ``+ Novo pesqueiro''.
+
+		\textbf{P03.} O Sistema exibe o formulário com nome, cidade e UF; se o Administrador havia digitado um local fora da lista, nome e cidade já vêm preenchidos.
+
+		\textbf{P04.} O Administrador preenche os campos e seleciona ``Salvar''.
+
+		\textbf{P05.} O Sistema valida os dados (nome com ao menos 2 caracteres, cidade sem vírgula, UF válida) e verifica se não há outro pesqueiro com o mesmo nome na mesma cidade.
+
+		\textbf{P06.} O Sistema grava o pesqueiro, com a localização no formato ``Cidade, UF'', e o deixa selecionado no formulário de captura.
+
+		\textbf{P07.} O caso de uso termina. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0012 - Manter Pesqueiro (parte 2 de 3)}
+\label{tab:uc0012b}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\textbf{Fluxos Alternativos} & \textbf{A01 [P01] - Edição de um pesqueiro}
+
+		1. Com um pesqueiro selecionado no campo Pesqueiro, o Administrador seleciona ``Editar pesqueiro''.
+
+		2. O Sistema exibe o formulário preenchido e a mensagem MSG069.
+
+		3. O Administrador altera os dados e seleciona ``Salvar''.
+
+		4. O caso de uso continua a execução no passo [P05].
+
+		\textbf{A02 [P01] - Desativação de um pesqueiro}
+
+		1. Com um pesqueiro selecionado, o Administrador seleciona ``Desativar''.
+
+		2. O Sistema exibe a mensagem MSG070.
+
+		3. O Administrador confirma.
+
+		4. O Sistema desativa o pesqueiro, que deixa de ser oferecido aos usuários em capturas novas; as capturas já registradas continuam a mostrá-lo.
+
+		5. O caso de uso termina.
+
+		\textbf{A03 [A02.4] - Reativação de um pesqueiro}
+
+		1. Com um pesqueiro desativado selecionado, o Administrador seleciona ``Reativar''.
+
+		2. O Sistema reativa o pesqueiro, que volta à lista dos usuários.
+
+		3. O caso de uso termina. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Exceções} & \cellcolor{gray!10}\textbf{E01 [P05] - Nome ou cidade ausente}
+
+		1. O Sistema exibe a mensagem MSG071 ou MSG072.
+
+		2. Retorna ao passo [P04].
+
+		\textbf{E02 [P05] - Cidade com vírgula}
+
+		1. O Sistema exibe a mensagem MSG073.
+
+		2. Retorna ao passo [P04].
+
+		\textbf{E03 [P05] - Pesqueiro já cadastrado}
+
+		1. O Sistema exibe a mensagem MSG074.
+
+		2. Retorna ao passo [P04]. \\ \hline
+
+		\textbf{Pós-Condição} & Pesqueiro cadastrado, atualizado, desativado ou reativado. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Produtos Gerados} & \cellcolor{gray!10}Pesqueiro da lista. \\ \hline
+
+		\textbf{Requisitos} & REQ-45. \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\newpage
+\begin{quadro}[!htbp]
+\caption{Especificação funcional do UC 0012 - Manter Pesqueiro (parte 3 de 3)}
+\label{tab:uc0012c}
+	\begin{tabular}{ m{4cm} m{11cm} }
+		\cellcolor{gray!10}\textbf{Regras de Negócio} & \cellcolor{gray!10}RGN-18 -- \texttt{spot.\allowbreak{}service}: \texttt{createSpot}, \texttt{updateSpot}, \texttt{setSpotActive}, \texttt{deleteSpot}; \texttt{spot.\allowbreak{}model.\allowbreak{}removeIfUnused}; \texttt{catch.\allowbreak{}service.\allowbreak{}regiaoDoPesqueiro}; \textit{middleware} \texttt{requireAdmin}. \\ \hline
+
+		\textbf{Casos de Uso Incluídos} & Não se aplica. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Casos de Uso Estendidos} & \cellcolor{gray!10}Não se aplica. \\ \hline
+
+		\textbf{Listagem de Mensagens} & MSG069: As capturas já registradas neste pesqueiro passam a mostrar o nome e a cidade novos.
+
+		MSG070: Desativar \{pesqueiro\} (\{cidade, UF\})? Ele sai da lista de captura nova; as capturas antigas continuam mostrando o lugar.
+
+		MSG071: Informe o nome do pesqueiro.
+
+		MSG072: Informe a cidade.
+
+		MSG073: A cidade vai sem vírgula: a UF fica no campo ao lado.
+
+		MSG074: Já existe um pesqueiro com esse nome nessa cidade. \\ \hline
+
+		\cellcolor{gray!10}\textbf{Interfaces} & \cellcolor{gray!10}Interface001: Controles de pesqueiro no registro de captura (Figura~\ref{fig:protControlesPesqueiro}).
+
+		Interface002: Formulário de pesqueiro (Figura~\ref{fig:protFormularioPesqueiro}). \\ \hline
+
+	\end{tabular}
+	\\ \vspace{0.2cm}
+	Fonte: Autoria própria (2026)
+\end{quadro}
+
+\FloatBarrier
+\begin{figure}[!htbp]
+	\centering
+	\begin{minipage}[t]{0.48\textwidth}
+		\centering
+		\caption{Controles de pesqueiro no registro de captura (administrador).}
+		\fbox{\includegraphics[scale=0.9]{imagens/prot_controlesPesqueiro.jpg}}
+		\legend{Fonte: Autoria própria (2026)}
+		\label{fig:protControlesPesqueiro}
+	\end{minipage}
+	\hfill
+	\begin{minipage}[t]{0.48\textwidth}
+		\centering
+		\caption{Formulário de pesqueiro (administrador).}
+		\fbox{\includegraphics[scale=0.9]{imagens/prot_formularioPesqueiro.jpg}}
+		\legend{Fonte: Autoria própria (2026)}
+		\label{fig:protFormularioPesqueiro}
+	\end{minipage}
+\end{figure}
+
+\FloatBarrier
+
+\newpage
+\subsection{Diagrama de Atividades}
+
+Para \citeonline{sommerville}, o diagrama de atividades representa a sequência de atividades de um sistema ou processo, utilizando elementos como atividades e ações para ilustrar o fluxo de controle e dados. A Figura~\ref{fig:diagramaAtiv} apresenta o diagrama de atividades do registro de uma captura, o processo central da aplicação, em três raias: o usuário, o sistema e o serviço externo de geolocalização e mapas. O fluxo é o descrito na especificação do UC 0004 e o mesmo do diagrama de sequência da Figura~\ref{fig:diagramaSeq}; vale observar que a Dex e as estatísticas não são atualizadas por uma etapa própria, pois são calculadas a partir das capturas sempre que consultadas.
+
+\begin{figure}[!htbp]
+	\centering
+	\caption{Diagrama de atividades (Registrar Captura).}
+	\fbox{\includegraphics[scale=0.45]{imagens/fig_atividades.png}}
+	\legend{Fonte: Autoria própria (2026)}
+	\label{fig:diagramaAtiv}
+\end{figure}
+
+\FloatBarrier
+
+\newpage
+\subsection{Diagrama de classes de domínio}
+
+Conforme \citeonline{sommerville}, o diagrama de classes mostra as classes de objeto no sistema e as associações entre elas, ou seja, representa os objetos e suas interações dentro de um domínio específico. A Figura~\ref{fig:diagramaClasses} mostra o diagrama do sistema, destacando as classes, seus atributos, as restrições e os relacionamentos entre elas. A captura é a classe central: pertence a um usuário e a uma espécie, pode estar associada a um pesqueiro, é composta por uma a dez fotos e recebe curtidas, comentários e denúncias. A relação ``capturou'' entre usuário e espécie é derivada, calculada a partir das capturas não ocultas. Para \citeonline{larman}, o modelo de domínio é uma representação visual das classes conceituais, ou objetos do mundo real, de um domínio.
+
+\begin{figure}[!htbp]
+	\centering
+	\caption{Diagrama de Classes de Domínio.}
+	\fbox{\includegraphics[scale=0.66]{imagens/fig_classesDominio.png}}
+	\legend{Fonte: Autoria própria (2026)}
+	\label{fig:diagramaClasses}
+\end{figure}
+
+\FloatBarrier
+
+\newpage
+\subsection{Diagrama de sequência}
+
+Conforme \citeonline{guedes}, o diagrama de sequência preocupa-se com a ordem temporal em que as mensagens são trocadas entre os objetos. A Figura~\ref{fig:diagramaSeq} detalha o caso de uso Registrar Captura: o envio de cada foto ao serviço de \textit{upload}, a validação no formulário, a validação das regras no serviço de capturas e o fragmento alternativo da faixa plausível, em que a medida fora da faixa é devolvida à tela para confirmação e reenviada com a confirmação do usuário.
+
+\begin{figure}[!htbp]
+	\centering
+	\caption{Diagrama de sequência (Registrar Captura).}
+	\fbox{\includegraphics[scale=0.66]{imagens/fig_sequenciaRegistrarCaptura.png}}
+	\legend{Fonte: Autoria própria (2026)}
+	\label{fig:diagramaSeq}
+\end{figure}
+
+\FloatBarrier
+
+\newpage
+\section{Protótipos}
+\label{sec:prototipos}
+
+A interface do Tamba foi desenvolvida de forma iterativa diretamente no código, sem a elaboração prévia de protótipos em ferramentas de \textit{design}: cada tela foi construída, testada no navegador do computador e do celular e ajustada ao longo do semestre. Por isso, as figuras mostram as telas reais, obtidas da aplicação em execução com contas e dados de demonstração. A maioria está na largura de um celular; a Dex, o registro de captura e o \textit{feed} aparecem também na largura de um computador, onde o painel de conteúdo deixa à vista o cenário do tema visual retrô.
+
+As figuras foram distribuídas pelas especificações que as citam, da Figura~\ref{fig:protLogin} (\textit{login}) à Figura~\ref{fig:protFormularioPesqueiro} (formulário de pesqueiro). As versões na largura de um computador estão nas Figuras~\ref{fig:protDexDesktop}, \ref{fig:protRegistrarCapturaDesktop} e~\ref{fig:protFeedDesktop}.

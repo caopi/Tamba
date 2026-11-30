@@ -29,3 +29,15 @@ Pontos em que o documento admite mais de uma leitura e o projeto escolheu uma.
 | --- | --- | --- |
 | Unidade de medida (kg/lb) | "lb" vale como sistema imperial inteiro: libras **e polegadas** | Quem pesa em libras mede em polegadas; misturar libras com centímetros seria estranho |
 | RGN-13 — localização exata | Protege só a coordenada; o nome do local digitado pelo autor continua visível | O nome é um rótulo que o autor escreveu de propósito no post (ver o comentário em `catch.service.js`) |
+
+## Estrutura do documento de modelagem
+
+Pontos em que [docs/modelagem/](docs/modelagem/README.md) se afasta do template da
+disciplina.
+
+| Template | Documento | Motivo |
+| --- | --- | --- |
+| Capítulo 3 — Codificação (`capitulo03Codificacao.tex`, `fontes/`) | Removido; a Conclusão passa a ser o capítulo 3 | A entrega já inclui o código no repositório e no .zip; repetir trechos no PDF seria redundante |
+| Protótipos em seção própria, com as figuras | Seção curta, sem figuras; as telas ficam junto das especificações que as citam | A figura aparece ao lado do texto que a usa, e são telas reais, não protótipos |
+| Sem diagrama de sequência | Seção "Diagrama de sequência" depois do diagrama de classes de domínio | O diagrama de Registrar Captura mostra a validação da faixa plausível (RGN-08) |
+| Especificações em um ou dois quadros, sem legenda | Tantos quadros quantos o caso de uso pedir, com legenda e fonte | O UC 0004 não cabe em dois, e todo quadro precisa de legenda e fonte |

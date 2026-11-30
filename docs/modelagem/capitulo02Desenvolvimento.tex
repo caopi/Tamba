@@ -129,7 +129,7 @@ A Figura~\ref{fig:arqlogica} apresenta de forma simplificada a estrutura utiliza
 \newpage
 \subsection{Diagrama de caso de uso}
 
-De acordo com \citeonline{bezerra}, o modelo de casos de uso representa as funcionalidades observáveis externamente do sistema e os elementos externos que interagem com elas. Os requisitos foram agrupados, e na fase de análise foram definidos os casos de uso. A Figura~\ref{fig:diagramacasouso} representa o diagrama de caso de uso da aplicação, com três atores e doze casos de uso. A validação da faixa plausível aparece como caso incluído em ``Registrar Captura'': o sistema compara peso e comprimento com a faixa da espécie e exige a confirmação do usuário quando o valor está fora dela. A relação de extensão entre ``Interagir com \textit{post}'' e ``Moderar conteúdo'' representa a denúncia de um \textit{post}, que ocorre apenas em determinadas condições.
+Como referência geral para a modelagem de casos de uso, adotou-se \citeonline{bezerra}. Os requisitos foram agrupados, e na fase de análise foram definidos os casos de uso. A Figura~\ref{fig:diagramacasouso} representa o diagrama de caso de uso da aplicação, com três atores e doze casos de uso. A validação da faixa plausível aparece como caso incluído em ``Registrar Captura'': o sistema compara peso e comprimento com a faixa da espécie e exige a confirmação do usuário quando o valor está fora dela. A relação de extensão entre ``Interagir com \textit{post}'' e ``Moderar conteúdo'' representa a denúncia de um \textit{post}, que ocorre apenas em determinadas condições.
 
 \begin{figure}[!htbp]
 	\centering
@@ -298,7 +298,7 @@ Os requisitos de regras de negócio são adequados à aplicação e apresentados
 \newpage
 \subsection{Requisitos não funcionais}
 
-Segundo \citeonline{sommerville}, os requisitos não funcionais são restrições aos serviços ou funções oferecidos pelo sistema. Os da aplicação são listados nos Quadros~\ref{tab:reqnaofunc1} e~\ref{tab:reqnaofunc1b}.
+Os requisitos não funcionais, para os quais se adotou \citeonline{sommerville} como referência geral, são listados nos Quadros~\ref{tab:reqnaofunc1} e~\ref{tab:reqnaofunc1b}.
 
 \begin{quadro}[!htbp]
 \centering
@@ -2563,7 +2563,7 @@ Para \citeonline{sommerville}, o diagrama de atividades representa a sequência 
 \newpage
 \subsection{Diagrama de classes de domínio}
 
-Conforme \citeonline{sommerville}, o diagrama de classes mostra as classes de objeto no sistema e as associações entre elas, ou seja, representa os objetos e suas interações dentro de um domínio específico. A Figura~\ref{fig:diagramaClasses} mostra o diagrama do sistema, destacando as classes, seus atributos, as restrições e os relacionamentos entre elas. A captura é a classe central: pertence a um usuário e a uma espécie, pode estar associada a um pesqueiro, é composta por uma a dez fotos e recebe curtidas, comentários e denúncias. A relação ``capturou'' entre usuário e espécie é derivada, calculada a partir das capturas não ocultas. Para \citeonline{larman}, o modelo de domínio é uma representação visual das classes conceituais, ou objetos do mundo real, de um domínio.
+Conforme \citeonline{sommerville}, o diagrama de classes mostra as classes de objeto no sistema e as associações entre elas, ou seja, representa os objetos e suas interações dentro de um domínio específico. A Figura~\ref{fig:diagramaClasses} mostra o diagrama do sistema, destacando as classes, seus atributos, as restrições e os relacionamentos entre elas. A captura é a classe central: pertence a um usuário e a uma espécie, pode estar associada a um pesqueiro, é composta por uma a dez fotos e recebe curtidas, comentários e denúncias. A relação ``capturou'' entre usuário e espécie é derivada, calculada a partir das capturas não ocultas. Como referência geral para a modelagem de domínio, adotou-se \citeonline{larman}.
 
 \begin{figure}[!htbp]
 	\centering
@@ -2578,7 +2578,7 @@ Conforme \citeonline{sommerville}, o diagrama de classes mostra as classes de ob
 \newpage
 \subsection{Diagrama de sequência}
 
-Conforme \citeonline{guedes}, o diagrama de sequência preocupa-se com a ordem temporal em que as mensagens são trocadas entre os objetos. A Figura~\ref{fig:diagramaSeq} detalha o caso de uso Registrar Captura: o envio de cada foto ao serviço de \textit{upload}, a validação no formulário, a validação das regras no serviço de capturas e o fragmento alternativo da faixa plausível, em que a medida fora da faixa é devolvida à tela para confirmação e reenviada com a confirmação do usuário.
+O diagrama de sequência mostra a troca de mensagens entre os objetos ao longo do tempo; como referência geral para a sua notação, adotou-se \citeonline{guedes}. A Figura~\ref{fig:diagramaSeq} detalha o caso de uso Registrar Captura: o envio de cada foto ao serviço de \textit{upload}, a validação no formulário, a validação das regras no serviço de capturas e o fragmento alternativo da faixa plausível, em que a medida fora da faixa é devolvida à tela para confirmação e reenviada com a confirmação do usuário.
 
 \begin{figure}[!htbp]
 	\centering
